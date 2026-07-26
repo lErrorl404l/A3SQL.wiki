@@ -26,12 +26,10 @@ _result = ["SELECT name, score FROM players WHERE score > 1000 ORDER BY score DE
 
 | Component | Status |
 |---|---|
-| **SQL engine** | [![CI](https://github.com/lErrorl404l/a3sql/actions/workflows/ci.yml/badge.svg)](https://github.com/lErrorl404l/a3sql/actions/workflows/ci.yml) |
-| **Tests** | 165 passing — [view workflow](https://github.com/lErrorl404l/a3sql/actions/workflows/ci.yml) |
-| **Linting** | Clippy clean, SQF validated |
-| **Build** | Linux x86_64, Linux i686, Windows x86_64 |
-| **Addon** | HEMTT check clean |
-| **Signing** | DSSignFile via Wine/Proton on Linux |
+| **Tests** | [![Tests](https://github.com/lErrorl404l/a3sql/actions/workflows/test.yml/badge.svg)](https://github.com/lErrorl404l/a3sql/actions/workflows/test.yml) |
+| **Lint** | [![Lint](https://github.com/lErrorl404l/a3sql/actions/workflows/lint.yml/badge.svg)](https://github.com/lErrorl404l/a3sql/actions/workflows/lint.yml) |
+| **Build** | [![Build](https://github.com/lErrorl404l/a3sql/actions/workflows/build.yml/badge.svg)](https://github.com/lErrorl404l/a3sql/actions/workflows/build.yml) |
+| **CI** | [![CI](https://github.com/lErrorl404l/a3sql/actions/workflows/ci.yml/badge.svg)](https://github.com/lErrorl404l/a3sql/actions/workflows/ci.yml) |
+| **Coverage** | SQL, JOINs, CTE, window functions, triggers, FK cascade, UPSERT |
 | **Security** | Parameterized queries, TCP LOGIN |
 | **Plugins** | Rust trait, C ABI dynamic, SQF registration |
-| **Coverage** | SQL, JOINs, CTE, window functions, triggers, FK cascade, UPSERT |
