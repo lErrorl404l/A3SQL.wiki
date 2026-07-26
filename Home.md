@@ -26,7 +26,7 @@ _result = ["SELECT name, score FROM players WHERE score > 1000 ORDER BY score DE
 
 | Component | Status |
 |---|---|
-| SQL engine | 162 tests passing |
+| SQL engine | [![CI](https://github.com/lErrorl404l/a3sql/actions/workflows/ci.yml/badge.svg)](https://github.com/lErrorl404l/a3sql/actions) |
 | CBA addon | HEMTT check clean |
 | Linting | Clippy clean |
 | CI/CD | GitHub Actions — cargo test, SQF validation, BOM check |
