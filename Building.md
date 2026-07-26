@@ -48,7 +48,7 @@ cargo build --release --target i686-pc-windows-gnu -p a3sql
 ## Testing
 
 ```bash
-cargo test -p a3sql            # 165+ tests
+cargo test -p a3sql            # 230+ tests
 cargo clippy -p a3sql          # lint
 cargo fmt --check             # formatting
 hemtt check                   # SQF + config validation
