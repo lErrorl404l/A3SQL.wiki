@@ -30,6 +30,7 @@ _result = ["SELECT name, score FROM players WHERE score > 1000 ORDER BY score DE
 | **Lint** | [![Lint](https://github.com/lErrorl404l/a3sql/actions/workflows/lint.yml/badge.svg)](https://github.com/lErrorl404l/a3sql/actions/workflows/lint.yml) |
 | **Build** | [![Build](https://github.com/lErrorl404l/a3sql/actions/workflows/build.yml/badge.svg)](https://github.com/lErrorl404l/a3sql/actions/workflows/build.yml) |
 | **CI** | [![CI](https://github.com/lErrorl404l/a3sql/actions/workflows/ci.yml/badge.svg)](https://github.com/lErrorl404l/a3sql/actions/workflows/ci.yml) |
-| **Coverage** | SQL, JOINs, CTE, window functions, triggers, FK cascade, UPSERT |
+| **Coverage** | SQL, JOINs, CTE, window functions, triggers, FK cascade, UPSERT, SQF_EVAL(), 55+ native SQF commands |
+| **SQF Eval** | `SQF_EVAL()` SQL function evaluates in-line SQF expressions — math, string ops, type checks, full wiki command dispatch, returns NULL for game-engine commands |
 | **Security** | Parameterized queries, TCP LOGIN |
 | **Plugins** | Rust trait, C ABI dynamic, SQF registration |

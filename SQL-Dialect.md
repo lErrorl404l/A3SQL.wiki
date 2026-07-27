@@ -16,7 +16,8 @@ _result = ["SELECT * FROM weapons WHERE name %% 'm4'"] call a3sql_fnc_execute;
 | **SQL** | CREATE/DROP TABLE/INDEX, INSERT, SELECT, UPDATE, DELETE, REPLACE INTO, TRUNCATE, RENAME, **CREATE/DROP VIEW**, **CREATE/DROP TRIGGER** |
 | **Advanced SQL** | JOINs (CROSS/INNER/LEFT/**FULL OUTER**/**NATURAL**/**USING**), GROUP BY/HAVING, ORDER BY/LIMIT/OFFSET, UNION/**EXCEPT**/**INTERSECT**, CTE (**WITH RECURSIVE**), subqueries |
 | **Expressions** | `%%` fuzzy match, LIKE, BETWEEN, IN, IS NULL, CASE WHEN, EXISTS, CAST |
-| **Functions** | UPPER/LOWER, LENGTH, SUBSTR, TRIM, CONCAT, COALESCE/IFNULL, ROUND, ABS, NOW()/CURRENT_TIMESTAMP, **COUNT(DISTINCT col)**, **fn_\*** (plugin), aggregate (SUM/AVG/MIN/MAX) |
+| **Functions** | UPPER/LOWER, LENGTH, SUBSTR, TRIM, CONCAT, COALESCE/IFNULL, ROUND, ABS, NOW()/CURRENT_TIMESTAMP, POW/POWER, SQRT, CEIL/CEILING, FLOOR, SIGN, REPLACE, **COUNT(DISTINCT col)**, **fn_\*** (plugin), aggregate (SUM/AVG/MIN/MAX) |
+| **SQF Eval** | `SQF_EVAL(expr)` — evaluate SQF expressions inline, ~55 native commands (math, string, array, type), full wiki command dispatch (2,700+ commands), returns NULL for game-engine-only commands |
 | **Window** | ROW_NUMBER, RANK, DENSE_RANK with OVER/PARTITION BY/ORDER BY / **ROWS BETWEEN** |
 | **Constraints** | PRIMARY KEY, NOT NULL, DEFAULT, **CHECK** (enforced), **FOREIGN KEY** (enforced, **CASCADE**), AUTO_INCREMENT |
 | **Triggers** | CREATE/DROP TRIGGER (BEFORE/AFTER INSERT/UPDATE/DELETE), per-row execution |
@@ -236,6 +237,22 @@ SELECT name || ' (' || caliber || ')' AS combined FROM weapons;
 SELECT NOW(), CURRENT_TIMESTAMP;
 SELECT COALESCE(barrelLength, 0.0) FROM weapons;
 SELECT UPPER(name), LOWER(name), LENGTH(name), SUBSTR(name, 1, 3) FROM weapons;
+SELECT POW(barrelLength, 2) FROM weapons;           -- exponentiation
+SELECT SQRT(barrelLength) FROM weapons;              -- square root
+SELECT CEIL(barrelLength), FLOOR(barrelLength) FROM weapons;  -- round up/down
+SELECT SIGN(score) FROM players;                     -- signum (-1, 0, 1)
+SELECT REPLACE(name, 'M4A1', 'M4A1+') FROM weapons; -- string replace
+
+-- SQF_EVAL(expr) — evaluate an SQF expression inline
+-- Supports ~55 native commands: math, string, array, type helpers
+-- Falls back to NULL for game-engine-only commands
+SELECT SQF_EVAL('sqrt 25') AS result;               -- 5.0
+SELECT SQF_EVAL('pi') AS result;                     -- 3.14159...
+SELECT SQF_EVAL('3 min 7') AS result;                -- 3 (binary command infix)
+SELECT SQF_EVAL('"hello" find "ll"') AS result;      -- 2
+SELECT SQF_EVAL('typeName 42') AS result;             -- "SCALAR"
+SELECT SQF_EVAL('isNil nil') AS result;              -- true
+SELECT SQF_EVAL('createVehicle') AS result;          -- NULL (game-engine-only)
 
 -- COUNT DISTINCT
 SELECT COUNT(DISTINCT caliber) FROM weapons;
@@ -471,8 +488,8 @@ Output goes to `.hemttout/build/`.
 ### Run tests
 
 ```bash
-# All 165 tests (0.01s)
-cargo test --lib -p a3sql
+# All 378 tests (0.5s)
+cargo test -p a3sql
 ```
 
 ### Linting & validation
