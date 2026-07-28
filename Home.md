@@ -21,6 +21,8 @@ _result = ["SELECT name, score FROM players WHERE score > 1000 ORDER BY score DE
 - **[Plugins](Plugins)** — Extend A3SQL with Rust, C, or SQF plugins
 - **[Development Setup](Development-Setup)** — Full dev environment guide
 - **[Building](Building)** — Compiling the extension and addon
+- **[Patch Framework](patch-framework)** — Dynamic live-patching system (weapon values, textures, materials, config overrides, rule groups)
+- **[Module Guide](module-guide)** — Integrating mods with a3sql (analytics, loadouts, persistence, progression, multi-server sync)
 
 ## Status
 
