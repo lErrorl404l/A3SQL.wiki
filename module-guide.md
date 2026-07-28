@@ -14,7 +14,7 @@ Documentation for modders and scripters who want to store, share, and query data
 
 ## 1. Adding a3sql as a dependency
 
-Add `a3sql_main` and `a3sql_sql` to your mod's `requiredAddons[]`:
+Add `a3sql_main` and `a3sql_sql` (or `a3sql_database`) to your mod's `requiredAddons[]`:
 
 ```cpp
 class CfgPatches {
@@ -27,7 +27,9 @@ class CfgPatches {
 | Dependency | What it provides |
 |---|---|
 | `a3sql_main` | Core extension load, CBA settings, version check |
-| `a3sql_sql` | SQF wrapper functions (`a3sql_fnc_*`) |
+| `a3sql_sql` / `a3sql_database` | SQF wrapper functions (`a3sql_fnc_*`) |
+
+> Note: `a3sql_sql` is an alias for `a3sql_database` — use either. The SQF function prefix is `a3sql_fnc_*` regardless.
 | `cba_xeh` | Extended Event Handlers (init, preInit, postInit) |
 
 If you use the patch framework, add `a3sql_patch` too:
@@ -95,6 +97,23 @@ _result = ["get_player", ["76561198000000001"]] call a3sql_fnc_executePrepared;
 ["mydata.bin"] call a3sql_fnc_save;
 ["mydata.bin"] call a3sql_fnc_load;
 ```
+
+## 2.5 Addon reference
+
+The project follows ACE3 conventions with modular, single-responsibility addons:
+
+| Addon | Function prefix | Purpose |
+|-------|----------------|---------|
+| `a3sql_admin` | `a3sql_admin_fnc_*` | Server command execution + player tracking |
+| `a3sql_analytics` | `a3sql_analytics_fnc_*` | Perf monitoring, kill/shoot events, replay snapshots |
+| `a3sql_database` | `a3sql_fnc_*` | Core SQL execution, persistence, export |
+| `a3sql_loadouts` | `a3sql_loadouts_fnc_*` | Faction/role loadout templates |
+| `a3sql_main` | — | Core defines, version, macros |
+| `a3sql_patch_core` | `a3sql_patch_core_fnc_*` | Dynamic patching engine, handlers |
+| `a3sql_patch_editor` | `a3sql_patch_editor_fnc_*` | In-game rule editor UI |
+| `a3sql_patch_operators` | `a3sql_patch_operators_fnc_*` | Value transformer operators |
+| `a3sql_persistence` | `a3sql_persistence_fnc_*` | Player state save/restore on DC/JIP |
+| `a3sql_progression` | `a3sql_progression_fnc_*` | Rank/score bridge via existing Arma systems |
 
 ---
 

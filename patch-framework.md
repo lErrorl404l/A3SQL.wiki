@@ -28,6 +28,16 @@ Live modification of in-game values without writing config.cpp compatibility pat
 Patch rules are stored in an SQL database (`patch_rules` table) and applied at
 runtime by SQF code. A CBA PerFrame handler periodically checks for new rules
 via a missionNamespace dirty-flag. When new rules are detected,
+
+## Addon Structure
+
+The patch system is split into three focused addons following ACE3 conventions:
+
+| Addon | Function prefix | Purpose |
+|-------|----------------|---------|
+| `a3sql_patch_core` | `a3sql_patch_core_fnc_*` | Core engine: rule application, PerFrame handler, target handlers, settings |
+| `a3sql_patch_editor` | `a3sql_patch_editor_fnc_*` | In-game rule editor dialog (`createDialog "a3sql_patch_editor"`) |
+| `a3sql_patch_operators` | `a3sql_patch_operators_fnc_*` | Value transformer functions (opAdd, opMul, etc.) |
 `fn_applyAll` reads them in batches (LIMIT 50 pagination), iterates each
 wrapped in `try {} catch {}`, and applies the patch via target collection
 scoping, match-type filtering, and operator transforms.
