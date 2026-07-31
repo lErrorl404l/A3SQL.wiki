@@ -53,6 +53,6 @@ When connected to a remote server, all SQL queries are forwarded transparently. 
 ## Building from Source
 
 ```bash
-cargo build --release --bin a3sql-server
-./target/release/a3sql-server --help
+cargo build --release --manifest-path extension/Cargo.toml --bin a3sql-server
+./extension/target/release/a3sql-server --help
 ```

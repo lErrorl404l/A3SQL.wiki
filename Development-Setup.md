@@ -19,7 +19,7 @@ git clone https://github.com/lErrorl404l/a3sql.git
 cd a3sql
 
 # 2. Build the Rust DLL (Linux native)
-cargo build --release -p a3sql
+cargo build --release --manifest-path extension/Cargo.toml
 
 # 3. Build the addon PBOs
 hemtt build
@@ -42,9 +42,6 @@ uv run python3 tools/sqf_validator.py addons/
 
 # Environment report
 uv run python3 tools/setup.py --report
-
-# Generate signing keys (requires Arma 3 Tools via Wine)
-uv run python3 tools/setup.py --keys
 ```
 
 ## File Patching
@@ -67,28 +64,31 @@ CBA function caching must be disabled for file patching to work. This is already
 
 ## Code Signing
 
-Release builds should be signed with a BI key. Keys are generated using Arma 3 Tools' DSSignFile running through Wine/Proton:
+Generate a local signing key with HEMTT:
 
 ```bash
-uv run python3 tools/setup.py --keys
-# Creates keys/a3sql.bikey + keys/a3sql.biprivatekey
+hemtt keys generate
 ```
 
-HEMTT signs automatically during `hemtt release`. Config is in `.hemtt/project.toml`.
+Keep `a3sql.hemttprivatekey` out of version control (already gitignored) and
+never commit `private_key_hash`. HEMTT signs automatically during
+`hemtt release` (`.hemtt/project.toml` → `[signing] authority = "a3sql"`).
+CI signs each release with a per-release ephemeral key.
 
 ## Testing
 
 ### Rust tests (CI — fastest feedback)
 
 ```bash
-cargo test --lib -p a3sql        # 162+ tests
-cargo clippy -p a3sql            # lint
-cargo fmt --check               # formatting
+cargo test --manifest-path extension/Cargo.toml   # 162+ tests
+cargo clippy --manifest-path extension/Cargo.toml --all-targets -- -D warnings
+cargo fmt --check                                  # formatting
 ```
 
 ### SQF validation (static analysis, no game needed)
 
 ```bash
+uv run python3 tools/sqfvmChecker.py
 uv run python3 tools/sqf_validator.py addons/
 uv run python3 tools/config_style_checker.py
 ```
