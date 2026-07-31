@@ -80,7 +80,7 @@ CI signs each release with a per-release ephemeral key.
 ### Rust tests (CI — fastest feedback)
 
 ```bash
-cargo test --manifest-path extension/Cargo.toml   # 162+ tests
+cargo test --manifest-path extension/Cargo.toml   # 524 tests
 cargo clippy --manifest-path extension/Cargo.toml --all-targets -- -D warnings
 cargo fmt --check                                  # formatting
 ```
@@ -105,19 +105,28 @@ execVM "tests/a3sql_smoke_test.sqf";
 
 ```
 a3sql/
-├── extension/           # Rust DLL (cdylib + rlib)
+├── extension/           # Rust extension (cdylib + rlib)
 │   └── src/
-│       ├── lib.rs       # C ABI (RVExtension, dispatcher)
+│       ├── ffi/         # C ABI (RVExtension, RVExtensionArgs, RVExtensionVersion)
+│       ├── dispatch/    # Command routing (SQL + control commands)
 │       ├── engine/      # In-memory database engine
 │       ├── parser/      # SQL parser (sqlparser-rs dialect)
+│       ├── server.rs    # TCP listener
 │       └── bin/         # a3sql-server (standalone TCP)
 ├── addons/
 │   ├── main/            # Core addon (CfgPatches, macros)
-│   └── sql/             # SQL engine SQF API (CfgFunctions)
+│   ├── database/        # SQL engine SQF API (CfgFunctions)
+│   ├── admin/           # Server command execution + player tracking
+│   ├── analytics/       # Kill/shoot analytics snapshots
+│   ├── loadouts/        # Loadout templates
+│   ├── persistence/     # Player state save/restore
+│   ├── progression/     # Rank/score tracking
+│   ├── patch_core/      # Dynamic patching engine
+│   ├── patch_editor/    # In-game rule editor UI
+│   └── patch_operators/ # Value transformer operators
 ├── include/             # CBA build-time includes
 ├── tools/               # Python dev tools (UV-managed)
 ├── .hemtt/              # HEMTT build config + hooks
-├── keys/                # BI code signing keys
 ├── .editorconfig        # Editor consistency (tab=SQF, space=Rust)
 ├── .gitattributes       # linguist-language=SQF
 └── pyproject.toml        # UV configuration

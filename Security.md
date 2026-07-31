@@ -24,8 +24,7 @@ _result = ["a3sql", "DELETE FROM players WHERE uid = $1", [_uid]] call a3sql_fnc
 | `NULL` / `null` | Rendered as bare `NULL` |
 | Integer / float | Passed through as-is |
 | `true` / `false` | Passed through as-is |
-| Already quoted | Passed through as-is (`'foo'` stays `'foo'`) |
-| Everything else | Wrapped in single quotes with `'` doubled to `''` |
+| Everything else | Wrapped in single quotes with `'` doubled to `''` (an already-quoted value like `'foo'` becomes `'''foo'''`) |
 
 The extension processes placeholders (`$1`, `$2`, etc.) **before SQL parsing** — the substituted SQL is never exposed to the caller.
 
@@ -39,8 +38,8 @@ Set credentials via CBA Settings or in SQF before starting the listener:
 
 ```sqf
 // In fn_settings.sqf (PreInit) or from a mission
-["a3sql_listener_user", "admin"] call CBA_fnc_setVar;
-["a3sql_listener_password", "secret123"] call CBA_fnc_setVar;
+["a3sql_database_listener_user", "admin"] call CBA_fnc_setVar;
+["a3sql_database_listener_password", "secret123"] call CBA_fnc_setVar;
 ["a3sql_listener_enabled", true] call CBA_fnc_setVar;
 ```
 
@@ -69,7 +68,7 @@ Clients that fail authentication are disconnected immediately. Clients that don'
 
 ### Anonymous Access
 
-Leave both `a3sql_listener_user` and `a3sql_listener_password` empty (default) for anonymous access — no `LOGIN` command needed.
+Leave both `a3sql_database_listener_user` and `a3sql_database_listener_password` empty (default) for anonymous access — no `LOGIN` command needed.
 
 ### Remote Server Mode
 

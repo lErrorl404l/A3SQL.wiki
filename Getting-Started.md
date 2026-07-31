@@ -31,7 +31,7 @@ class CfgPatches {
         name = "My Stats";
         author = "Me";
         requiredVersion = 2.02;
-        requiredAddons[] = {"a3sql_main", "a3sql_sql", "cba_main"};
+        requiredAddons[] = {"a3sql_main", "a3sql_database", "cba_main"};
         units[] = {};
         weapons[] = {};
     };
@@ -71,23 +71,16 @@ class CfgFunctions {
 params ["_killer", "_victim"];
 
 private _uid = getPlayerUID _killer;
-// Use a SELECT to check before inserting
-_sql = format ["SELECT COUNT(*) FROM player_stats WHERE uid = '%1'", _uid];
-private _exists = ([_sql] call a3sql_fnc_execute) select 2 select 0;
-if (_exists == "0") then {
-    _sql = format [
-        "INSERT INTO player_stats (uid, kills) VALUES ('%1', 1)",
-        _uid
-    ];
-    [_sql] call a3sql_fnc_execute;
+// Use a parameterized query to avoid injection:
+// _result = [sql, extension, params] — response is [code, status, data]
+// where data = [["count"],[N]] — data select 1 is the first row
+_sql = "SELECT COUNT(*) FROM player_stats WHERE uid = $1";
+private _count = ([_sql, "a3sql", [_uid]] call a3sql_fnc_execute) select 2 select 1 select 0;
+if (_count == 0) then {
+    // First kill — insert the row (parameterized, injection-safe)
+    _sql = "INSERT INTO player_stats (uid, kills) VALUES ($1, 1)";
+    [_sql, "a3sql", [_uid]] call a3sql_fnc_execute;
 };
-
-// Insert if first kill
-_sql = format [
-    "INSERT OR IGNORE INTO player_stats (uid, kills) VALUES ('%1', 1)",
-    _uid
-];
-[_sql] call a3sql_fnc_execute;
 ```
 
 ## 5. Query Stats
@@ -98,11 +91,8 @@ _sql = format [
 
 params ["_uid"];
 
-private _sql = format [
-    "SELECT kills, deaths, captures FROM player_stats WHERE uid = '%1'",
-    _uid
-];
-_result = [_sql] call a3sql_fnc_execute;
+private _sql = "SELECT kills, deaths, captures FROM player_stats WHERE uid = $1";
+_result = [_sql, "a3sql", [_uid]] call a3sql_fnc_execute;
 // Returns [code, "OK", [["kills","deaths","captures"],[42,7,3]]]
 _result
 ```
@@ -212,13 +202,9 @@ addMissionEventHandler ["Ended", {
 
 **initPlayerLocal.sqf:**
 ```sqf
-// Insert player on join
-private _sql = format [
-    "INSERT INTO session_stats (uid, score) VALUES ('%1', 0)",
-    getPlayerUID player
-];
-// Ignore PK conflict if player already exists
-_sql call a3sql_fnc_execute;
+// Insert player on join (parameterized; PK conflict fails cleanly)
+private _sql = "INSERT INTO session_stats (uid, score) VALUES ($1, 0)";
+[_sql, "a3sql", [getPlayerUID player]] call a3sql_fnc_execute;
 
 // Query current scores
 _result = ["SELECT uid, score FROM session_stats ORDER BY score DESC LIMIT 10"] call a3sql_fnc_execute;
@@ -230,7 +216,9 @@ systemChat format ["Scores: %1", _result];
 ## A3SQL API Reference
 
 All functions accept an optional extension name as the last parameter
-(defaults to `"a3sql"`). All return a parsed JSON array:
+(defaults to `"a3sql"`). `a3sql_fnc_execute` is the exception: its signature
+is `execute(sql, extension, params)` — the optional `params` array is last.
+All return a parsed JSON array:
 
 ```
 [code, "OK|ERR_*", data]
@@ -238,7 +226,7 @@ All functions accept an optional extension name as the last parameter
 
 | Function | Purpose | Example |
 |----------|---------|---------|
-| `a3sql_fnc_execute(sql)` | Run SQL statements | `["SELECT * FROM t"] call a3sql_fnc_execute` |
+| `a3sql_fnc_execute(sql, ext, params)` | Run SQL (params via `$1`,`$2`) | `["SELECT * FROM t WHERE id = $1", "a3sql", [5]] call a3sql_fnc_execute` |
 | `a3sql_fnc_loadJSON(table, data)` | Import JSON data or file | `["items", loadFile "data.json"] call a3sql_fnc_loadJSON` |
 | `a3sql_fnc_exportJSON(table)` | Export table as JSON | `["items"] call a3sql_fnc_exportJSON` |
 | `a3sql_fnc_exportCSV(table)` | Export table as CSV | `["items"] call a3sql_fnc_exportCSV` |
@@ -268,5 +256,6 @@ print(s.recv(65536).decode())
 s.close()
 ```
 
-Each connection handles one SQL query, returns a JSON response, then closes.
-Only one listener can run at a time (bound to the game process).
+Each connection is line-based and handles multiple queries until the client
+sends `QUIT` (or `EXIT`). Only one listener can run at a time (bound to the
+game process).

@@ -65,7 +65,7 @@ Or insert a rule directly:
 ```sqf
 private _sql = "INSERT INTO patch_rules (name, active, match_type, match_value, target_type, property, operator, value) VALUES ('btr_fuel', 1, 'exact', 'B_MBT_01_cannon_F', 'vehicle', 'fuel', 'mul', '1.5')";
 "a3sql" callExtension _sql;
-[] call a3sql_patch_fnc_reload;
+[] call a3sql_patch_core_fnc_reload;
 ```
 
 ---
@@ -101,7 +101,7 @@ The flow:
 
 ### Core Functions
 
-#### a3sql_patch_fnc_applyAll
+#### a3sql_patch_core_fnc_applyAll
 
 Apply all active rules from the database.
 
@@ -117,11 +117,11 @@ priority DESC then id ASC. Each rule is wrapped in `try {} catch {}` so one
 failing rule does not stop the batch.
 
 ```sqf
-_result = [] call a3sql_patch_fnc_applyAll;
+_result = [] call a3sql_patch_core_fnc_applyAll;
 // [0, "OK", [12, 1]]  -- 12 applied, 1 error
 ```
 
-#### a3sql_patch_fnc_applyRule
+#### a3sql_patch_core_fnc_applyRule
 
 Apply a single rule from a hashmap or DB row array.
 
@@ -140,13 +140,13 @@ starting with `[` and ending with `]` are parsed via `parseSimpleArray`).
 
 ```sqf
 // From hashmap
-_result = [_ruleHashmap] call a3sql_patch_fnc_applyRule;
+_result = [_ruleHashmap] call a3sql_patch_core_fnc_applyRule;
 
 // From raw DB row
-_result = [dbRowArray] call a3sql_patch_fnc_applyRule;
+_result = [dbRowArray] call a3sql_patch_core_fnc_applyRule;
 ```
 
-#### a3sql_patch_fnc_applyByTarget
+#### a3sql_patch_core_fnc_applyByTarget
 
 Apply all rules matching a specific target_type + match_value combo.
 
@@ -164,10 +164,10 @@ Queries `patch_rules WHERE active = 1 AND target_type = X AND match_value = Y`
 and applies each matching rule.
 
 ```sqf
-_result = ["vehicle", "B_MBT_01_cannon_F"] call a3sql_patch_fnc_applyByTarget;
+_result = ["vehicle", "B_MBT_01_cannon_F"] call a3sql_patch_core_fnc_applyByTarget;
 ```
 
-#### a3sql_patch_fnc_getRule
+#### a3sql_patch_core_fnc_getRule
 
 Fetch a single rule by its database ID.
 
@@ -184,14 +184,14 @@ Returns the rule as a hashmap with column names as keys. `match_value` is
 automatically parsed into an array if it looks like an SQF array string.
 
 ```sqf
-_result = [3] call a3sql_patch_fnc_getRule;
+_result = [3] call a3sql_patch_core_fnc_getRule;
 // [0, "OK", createHashMapFromArray [
 //   ["id", 3], ["name", "btr_fuel"], ["active", 1],
 //   ["target_type", "vehicle"], ...
 // ]]
 ```
 
-#### a3sql_patch_fnc_listRules
+#### a3sql_patch_core_fnc_listRules
 
 List all rules, optionally filtered.
 
@@ -210,18 +210,18 @@ Two filtering modes:
 
 ```sqf
 // List all rules
-_rules = [] call a3sql_patch_fnc_listRules;
+_rules = [] call a3sql_patch_core_fnc_listRules;
 
 // Search by name
-_rules = ["btr"] call a3sql_patch_fnc_listRules;
+_rules = ["btr"] call a3sql_patch_core_fnc_listRules;
 
 // Filter by hashmap
 _rules = [createHashMapFromArray [
     ["target_type", "vehicle"], ["active", 1]
-]] call a3sql_patch_fnc_listRules;
+]] call a3sql_patch_core_fnc_listRules;
 ```
 
-#### a3sql_patch_fnc_deleteRule
+#### a3sql_patch_core_fnc_deleteRule
 
 Delete a rule by ID.
 
@@ -236,10 +236,10 @@ Return:  ARRAY  Raw SQL response from DELETE
 Sets the dirty flag on success so the PerFrame handler picks up the change.
 
 ```sqf
-_result = [3] call a3sql_patch_fnc_deleteRule;
+_result = [3] call a3sql_patch_core_fnc_deleteRule;
 ```
 
-#### a3sql_patch_fnc_setDirty
+#### a3sql_patch_core_fnc_setDirty
 
 Set or clear the dirty flag that triggers rule re-application.
 
@@ -253,13 +253,13 @@ Return:  ARRAY  [0, "OK", dirtyValue]
 
 ```sqf
 // Mark rules as needing re-apply
-[] call a3sql_patch_fnc_setDirty;
+[] call a3sql_patch_core_fnc_setDirty;
 
 // Clear dirty flag
-[false] call a3sql_patch_fnc_setDirty;
+[false] call a3sql_patch_core_fnc_setDirty;
 ```
 
-#### a3sql_patch_fnc_reload
+#### a3sql_patch_core_fnc_reload
 
 Force a full re-apply of all rules immediately.
 
@@ -274,10 +274,10 @@ Sets the dirty flag and calls `fn_applyAll` immediately if the system is
 enabled.
 
 ```sqf
-[] call a3sql_patch_fnc_reload;
+[] call a3sql_patch_core_fnc_reload;
 ```
 
-#### a3sql_patch_fnc_registerHandler
+#### a3sql_patch_core_fnc_registerHandler
 
 Register a custom target type handler function.
 
@@ -302,7 +302,7 @@ that matches a registered handler, it calls the handler with
     {
         _x setVariable [_property, _value];
     } forEach (allMissionObjects "All" select { typeOf _x == _matchValue });
-}] call a3sql_patch_fnc_registerHandler;
+}] call a3sql_patch_core_fnc_registerHandler;
 ```
 
 ### Value Transformer Operators
@@ -311,7 +311,7 @@ These are the operator backend functions. They are called internally by
 `fn_applyRule` for the `inc`, `sub`, `mul`, `div`, `mod`, `cat`, and
 `default` operators. They can also be used directly.
 
-#### a3sql_patch_fnc_opAdd
+#### a3sql_patch_core_fnc_opAdd
 
 Numeric addition of two values.
 
@@ -324,10 +324,10 @@ Return:  NUMBER   _value + _param
 ```
 
 ```sqf
-_result = [5, "3"] call a3sql_patch_fnc_opAdd;  // 8
+_result = [5, "3"] call a3sql_patch_core_fnc_opAdd;  // 8
 ```
 
-#### a3sql_patch_fnc_opSub
+#### a3sql_patch_core_fnc_opSub
 
 Numeric subtraction.
 
@@ -340,10 +340,10 @@ Return:  NUMBER   _value - _param
 ```
 
 ```sqf
-_result = [10, "3"] call a3sql_patch_fnc_opSub;  // 7
+_result = [10, "3"] call a3sql_patch_core_fnc_opSub;  // 7
 ```
 
-#### a3sql_patch_fnc_opMul
+#### a3sql_patch_core_fnc_opMul
 
 Numeric multiplication.
 
@@ -356,10 +356,10 @@ Return:  NUMBER   _value * _param
 ```
 
 ```sqf
-_result = [4, "1.5"] call a3sql_patch_fnc_opMul;  // 6
+_result = [4, "1.5"] call a3sql_patch_core_fnc_opMul;  // 6
 ```
 
-#### a3sql_patch_fnc_opDiv
+#### a3sql_patch_core_fnc_opDiv
 
 Numeric division. Returns 0 on division by zero.
 
@@ -372,11 +372,11 @@ Return:  NUMBER   _value / _param, or 0 if _param == 0
 ```
 
 ```sqf
-_result = [10, "2"] call a3sql_patch_fnc_opDiv;  // 5
-_result = [10, "0"] call a3sql_patch_fnc_opDiv;  // 0
+_result = [10, "2"] call a3sql_patch_core_fnc_opDiv;  // 5
+_result = [10, "0"] call a3sql_patch_core_fnc_opDiv;  // 0
 ```
 
-#### a3sql_patch_fnc_opMod
+#### a3sql_patch_core_fnc_opMod
 
 Numeric modulo. Returns 0 on modulo by zero.
 
@@ -389,10 +389,10 @@ Return:  NUMBER   _value % _param, or 0 if _param == 0
 ```
 
 ```sqf
-_result = [10, "3"] call a3sql_patch_fnc_opMod;  // 1
+_result = [10, "3"] call a3sql_patch_core_fnc_opMod;  // 1
 ```
 
-#### a3sql_patch_fnc_opCat
+#### a3sql_patch_core_fnc_opCat
 
 String concatenation.
 
@@ -405,10 +405,10 @@ Return:  STRING   str(_value) + str(_param)
 ```
 
 ```sqf
-_result = ["hello", " world"] call a3sql_patch_fnc_opCat;  // "hello world"
+_result = ["hello", " world"] call a3sql_patch_core_fnc_opCat;  // "hello world"
 ```
 
-#### a3sql_patch_fnc_opDefault
+#### a3sql_patch_core_fnc_opDefault
 
 Return the default value if the current value is nil, empty, zero, or false.
 
@@ -421,8 +421,8 @@ Return:  ANY   _default if _value is nil/""/0/false, else _value
 ```
 
 ```sqf
-_result = [nil, "default"] call a3sql_patch_fnc_opDefault;  // "default"
-_result = ["existing", "default"] call a3sql_patch_fnc_opDefault;  // "existing"
+_result = [nil, "default"] call a3sql_patch_core_fnc_opDefault;  // "default"
+_result = ["existing", "default"] call a3sql_patch_core_fnc_opDefault;  // "existing"
 ```
 
 ### Utility Handlers
@@ -432,7 +432,7 @@ These are standalone handler functions designed for use with
 rule dispatch pipeline (which works via target collection + setVariable).
 Register them as custom handlers or call them directly from your own code.
 
-#### a3sql_patch_fnc_handleWeapon
+#### a3sql_patch_core_fnc_handleWeapon
 
 Set weapon ammunition by classname.
 
@@ -449,13 +449,13 @@ Scans allUnits + vehicles. Checks primaryWeapon, secondaryWeapon, and
 handgunWeapon on each. Calls `setVehicleAmmo` on matches.
 
 ```sqf
-_affected = ["LMG_Mk200_F", "", "200"] call a3sql_patch_fnc_handleWeapon;
+_affected = ["LMG_Mk200_F", "", "200"] call a3sql_patch_core_fnc_handleWeapon;
 ```
 
 Note: Weapon config properties (reloadTime, dispersion, etc.) are read-only
 at runtime. This function only controls ammo count.
 
-#### a3sql_patch_fnc_handleVehicle
+#### a3sql_patch_core_fnc_handleVehicle
 
 Set vehicle properties by classname.
 
@@ -475,10 +475,10 @@ Filters `vehicles` by `typeOf`. Known properties use native commands:
 - anything else -> `setVariable [_property, _value]`
 
 ```sqf
-_affected = ["B_MBT_01_cannon_F", "fuel", "0.5"] call a3sql_patch_fnc_handleVehicle;
+_affected = ["B_MBT_01_cannon_F", "fuel", "0.5"] call a3sql_patch_core_fnc_handleVehicle;
 ```
 
-#### a3sql_patch_fnc_handleMagazine
+#### a3sql_patch_core_fnc_handleMagazine
 
 Swap a magazine type on units and vehicles.
 
@@ -495,10 +495,10 @@ Scans allUnits + vehicles. If `_matchValue` is in `magazines _x`, removes all
 instances and adds one `_value` magazine.
 
 ```sqf
-_affected = ["30Rnd_556x45_Stanag", "", "30Rnd_556x45_Stanag_Tracer_Red"] call a3sql_patch_fnc_handleMagazine;
+_affected = ["30Rnd_556x45_Stanag", "", "30Rnd_556x45_Stanag_Tracer_Red"] call a3sql_patch_core_fnc_handleMagazine;
 ```
 
-#### a3sql_patch_fnc_handleUnit
+#### a3sql_patch_core_fnc_handleUnit
 
 Set a unit skill property by classname.
 
@@ -514,10 +514,10 @@ Return:  ARRAY   List of affected units
 Filters `allUnits` by `typeOf`. Calls `setSkill [_property, parseNumber _value]`.
 
 ```sqf
-_affected = ["B_soldier_AR_F", "aimingAccuracy", "0.8"] call a3sql_patch_fnc_handleUnit;
+_affected = ["B_soldier_AR_F", "aimingAccuracy", "0.8"] call a3sql_patch_core_fnc_handleUnit;
 ```
 
-#### a3sql_patch_fnc_handleTexture
+#### a3sql_patch_core_fnc_handleTexture
 
 Apply a texture to objects by classname.
 
@@ -534,10 +534,10 @@ Filters `allMissionObjects "All"` by `typeOf`. Calls
 `setObjectTexture [0, _value]` on matches.
 
 ```sqf
-_affected = ["Land_WoodenBox_F", "", "a3\data_f\default_texture.paa"] call a3sql_patch_fnc_handleTexture;
+_affected = ["Land_WoodenBox_F", "", "a3\data_f\default_texture.paa"] call a3sql_patch_core_fnc_handleTexture;
 ```
 
-#### a3sql_patch_fnc_handleMaterial
+#### a3sql_patch_core_fnc_handleMaterial
 
 Apply a material to objects by classname.
 
@@ -554,10 +554,10 @@ Filters `allMissionObjects "All"` by `typeOf`. Calls
 `setObjectMaterial [0, _value]` on matches.
 
 ```sqf
-_affected = ["Land_WoodenBox_F", "", "a3\data_f\default.rvmat"] call a3sql_patch_fnc_handleMaterial;
+_affected = ["Land_WoodenBox_F", "", "a3\data_f\default.rvmat"] call a3sql_patch_core_fnc_handleMaterial;
 ```
 
-#### a3sql_patch_fnc_handleEntity
+#### a3sql_patch_core_fnc_handleEntity
 
 Set a variable on all matching objects (generic fallback).
 
@@ -574,7 +574,7 @@ Filters `allMissionObjects "All"` by `typeOf`. Calls
 `setVariable [_property, _value]` on matches.
 
 ```sqf
-_affected = ["Land_HelipadSquare_F", "myCustomVar", "hello"] call a3sql_patch_fnc_handleEntity;
+_affected = ["Land_HelipadSquare_F", "myCustomVar", "hello"] call a3sql_patch_core_fnc_handleEntity;
 ```
 
 ---
@@ -736,7 +736,7 @@ as `target_type` in any rule.
     {
         _x setVariable [_property, _value];
     } forEach (allMissionObjects "All" select { typeOf _x == _matchValue });
-}] call a3sql_patch_fnc_registerHandler;
+}] call a3sql_patch_core_fnc_registerHandler;
 ```
 
 ### Usage
@@ -760,13 +760,13 @@ handleUnit, handleTexture, handleMaterial, handleEntity) can be registered as
 custom handlers if you prefer their approach over the built-in pipeline:
 
 ```sqf
-["weapon", a3sql_patch_fnc_handleWeapon] call a3sql_patch_fnc_registerHandler;
-["vehicle", a3sql_patch_fnc_handleVehicle] call a3sql_patch_fnc_registerHandler;
-["unit", a3sql_patch_fnc_handleUnit] call a3sql_patch_fnc_registerHandler;
-["magazine", a3sql_patch_fnc_handleMagazine] call a3sql_patch_fnc_registerHandler;
-["texture", a3sql_patch_fnc_handleTexture] call a3sql_patch_fnc_registerHandler;
-["material", a3sql_patch_fnc_handleMaterial] call a3sql_patch_fnc_registerHandler;
-["entity", a3sql_patch_fnc_handleEntity] call a3sql_patch_fnc_registerHandler;
+["weapon", a3sql_patch_core_fnc_handleWeapon] call a3sql_patch_core_fnc_registerHandler;
+["vehicle", a3sql_patch_core_fnc_handleVehicle] call a3sql_patch_core_fnc_registerHandler;
+["unit", a3sql_patch_core_fnc_handleUnit] call a3sql_patch_core_fnc_registerHandler;
+["magazine", a3sql_patch_core_fnc_handleMagazine] call a3sql_patch_core_fnc_registerHandler;
+["texture", a3sql_patch_core_fnc_handleTexture] call a3sql_patch_core_fnc_registerHandler;
+["material", a3sql_patch_core_fnc_handleMaterial] call a3sql_patch_core_fnc_registerHandler;
+["entity", a3sql_patch_core_fnc_handleEntity] call a3sql_patch_core_fnc_registerHandler;
 ```
 
 ---
@@ -795,7 +795,7 @@ Or via `live_patch`:
 ### Step 2: Trigger application
 
 ```sqf
-[] call a3sql_patch_fnc_reload;
+[] call a3sql_patch_core_fnc_reload;
 ```
 
 The PerFrame handler picks up the dirty flag and applies the rule. Every
@@ -805,7 +805,7 @@ vehicle of type `B_MBT_01_cannon_F` gets its `fuel` variable multiplied by
 ### Step 3: Verify
 
 ```sqf
-_result = [] call a3sql_patch_fnc_listRules;
+_result = [] call a3sql_patch_core_fnc_listRules;
 // Check that mbt_fuel_boost is active
 ```
 
@@ -813,10 +813,10 @@ _result = [] call a3sql_patch_fnc_listRules;
 
 ```sqf
 // Find the rule ID first
-_rule = (["mbt_fuel_boost"] call a3sql_patch_fnc_listRules);
+_rule = (["mbt_fuel_boost"] call a3sql_patch_core_fnc_listRules);
 
 // Delete it
-[1] call a3sql_patch_fnc_deleteRule;  // assuming id=1
+[1] call a3sql_patch_core_fnc_deleteRule;  // assuming id=1
 ```
 
 ---
@@ -925,15 +925,15 @@ Rules can be organized into named groups for batch activation/deactivation. Grou
 
 | Function | Description |
 |----------|-------------|
-| `a3sql_patch_fnc_applyGroup` | Apply all active rules in a group by name |
-| `a3sql_patch_fnc_activateGroup` | Activate a group and apply its rules |
-| `a3sql_patch_fnc_deactivateGroup` | Deactivate all rules in a group |
+| `a3sql_patch_core_fnc_applyGroup` | Apply all active rules in a group by name |
+| `a3sql_patch_core_fnc_activateGroup` | Activate a group and apply its rules |
+| `a3sql_patch_core_fnc_deactivateGroup` | Deactivate all rules in a group |
 
 ### Example
 ```sqf
-["balance"] call a3sql_patch_fnc_activateGroup;
-["balance"] call a3sql_patch_fnc_deactivateGroup;
-["balance"] call a3sql_patch_fnc_applyGroup;
+["balance"] call a3sql_patch_core_fnc_activateGroup;
+["balance"] call a3sql_patch_core_fnc_deactivateGroup;
+["balance"] call a3sql_patch_core_fnc_applyGroup;
 ```
 
 ## Real-time Streaming

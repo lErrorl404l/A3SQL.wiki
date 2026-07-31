@@ -40,7 +40,7 @@ _result = ["SELECT * FROM weapons WHERE name %% 'm4'"] call a3sql_fnc_execute;
 In your mod's CfgPatches:
 
 ```cpp
-requiredAddons[] = {"cba_main", "a3sql_main", "a3sql_sql"};
+requiredAddons[] = {"cba_main", "a3sql_main", "a3sql_database"};
 ```
 
 ### 2. Call from SQF
@@ -390,7 +390,7 @@ For JOINs with prefixed column names:
 ```sqf
 // Version
 private _version = "a3sql" callExtension "version";
-// → [0,"OK","a3sql 0.1.0"]
+// → [0,"OK","a3sql 0.2.0"]
 
 // SQL dump
 private _dump = "a3sql" callExtension "dump_sql";
@@ -488,7 +488,7 @@ Output goes to `.hemttout/build/`.
 ### Run tests
 
 ```bash
-# All 378 tests (0.5s)
+# All 524 tests
 cargo test --manifest-path extension/Cargo.toml
 ```
 
@@ -532,28 +532,32 @@ a3sql/
 │   ├── Cargo.toml
 │   ├── .cargo/config.toml      # Cross-compilation linkers
 │   └── src/
-│       ├── lib.rs              # C ABI (RVExtension, RVExtensionArgs, RVExtensionVersion)
-│       ├── parser/             # SQL parser (sqlparser-rs + custom A3SqlDialect)
-│       │   ├── dialect.rs      # A3SqlDialect (GenericDialect-based, multi-dialect)
-│       │   ├── preprocessor.rs # %% → fuzzy_match(), string-literal-aware
-│       │   └── mod.rs          # parse_sql() entry point
-│       ├── bin/                # Standalone server binary
-│       │   └── a3sql-server.rs
-│       └── engine/             # In-memory database engine
-│           ├── execute.rs      # Main dispatch + CTE + shared helpers
-│           ├── database/       # Database struct + persistence
-│           ├── functions/      # Built-in SQL functions + expression eval
-│           ├── index.rs        # BTreeIndex + TrigramIndex
-│           ├── plugin.rs       # Plugin registry + C ABI loader
-│           ├── serialize/      # JSON/CSV/Binary/SQL export/import
-│           ├── stmts/          # Statement handlers (insert, select, ddl, etc.)
-│           ├── table/          # Table struct, row ops, schema
-│           ├── trigger.rs      # Trigger execution
-│           ├── value.rs        # ColumnType, Column, DbValue enums
-│           └── error.rs        # Structured error codes
+│       ├── lib.rs              # Library root + module layout
+│       ├── ffi/                # C ABI (RVExtension, RVExtensionArgs, RVExtensionVersion,
+│       │                       #   RVExtensionRegisterCallback)
+│       ├── dispatch/           # Command routing (SQL + control commands: save/load,
+│       │   │                   #   cursor*, prepare, listen, set_credentials, exports)
+│       │   ├── commands.rs     # Control-command handlers
+│       │   └── sql.rs          # SQL splitting + $1/$n parameter substitution
+│       ├── parser/             # SQL parser (sqlparser-rs + custom A3sqlDialect)
+│       ├── engine/             # In-memory database engine
+│       │   ├── database/       # Database struct + persistence
+│       │   ├── functions/      # Built-in SQL functions + expression eval
+│       │   ├── index.rs        # BTreeIndex + TrigramIndex
+│       │   ├── plugin.rs       # Plugin registry + C ABI loader
+│       │   ├── serialize/      # JSON/CSV/Binary/SQL export/import
+│       │   ├── stmts/          # Statement handlers (insert, select, ddl, etc.)
+│       │   ├── table/          # Table struct, row ops, PK/UNIQUE sets
+│       │   ├── trigger.rs      # Trigger execution
+│       │   ├── value.rs        # ColumnType, Column, DbValue enums
+│       │   └── error.rs        # Structured error codes
+│       ├── server.rs           # TCP listener (loopback, LOGIN auth)
+│       ├── config.rs           # Config (A3SQL_CONFIG env / a3sql.toml)
+│       └── bin/                # Standalone server binary
+│           └── a3sql-server.rs
 ├── addons/
 │   ├── main/                   # Main addon (CBA macro includes + CfgPatches)
-│   └── sql/                    # SQL engine addon (CfgFunctions + SQF API)
+│   └── database/               # SQL engine addon (CfgFunctions + SQF API)
 ├── plugins/                    # Example C ABI plugin
 ├── include/                    # CBA header stubs
 ├── .hemtt/project.toml         # HEMTT v1 build config

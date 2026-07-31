@@ -48,7 +48,7 @@ cargo build --release --target i686-pc-windows-gnu --manifest-path extension/Car
 ## Testing
 
 ```bash
-cargo test --manifest-path extension/Cargo.toml   # 378+ tests
+cargo test --manifest-path extension/Cargo.toml   # 524 tests
 cargo clippy --manifest-path extension/Cargo.toml --all-targets -- -D warnings
 cargo fmt --check                                  # formatting
 hemtt check -p -e                                  # SQF + config validation

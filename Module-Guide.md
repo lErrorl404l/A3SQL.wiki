@@ -14,12 +14,12 @@ Documentation for modders and scripters who want to store, share, and query data
 
 ## 1. Adding a3sql as a dependency
 
-Add `a3sql_main` and `a3sql_sql` (or `a3sql_database`) to your mod's `requiredAddons[]`:
+Add `a3sql_main` and `a3sql_database` to your mod's `requiredAddons[]`:
 
 ```cpp
 class CfgPatches {
     class MyMod {
-        requiredAddons[] = {"a3sql_main", "a3sql_sql", "cba_xeh"};
+        requiredAddons[] = {"a3sql_main", "a3sql_database", "cba_xeh"};
     };
 };
 ```
@@ -27,15 +27,13 @@ class CfgPatches {
 | Dependency | What it provides |
 |---|---|
 | `a3sql_main` | Core extension load, CBA settings, version check |
-| `a3sql_sql` / `a3sql_database` | SQF wrapper functions (`a3sql_fnc_*`) |
-
-> Note: `a3sql_sql` is an alias for `a3sql_database` — use either. The SQF function prefix is `a3sql_fnc_*` regardless.
+| `a3sql_database` | SQF wrapper functions (`a3sql_fnc_*`) |
 | `cba_xeh` | Extended Event Handlers (init, preInit, postInit) |
 
-If you use the patch framework, add `a3sql_patch` too:
+If you use the patch framework, add `a3sql_patch_core` too:
 
 ```cpp
-requiredAddons[] = {"a3sql_sql", "a3sql_patch", "cba_xeh"};
+requiredAddons[] = {"a3sql_database", "a3sql_patch_core", "cba_xeh"};
 ```
 
 ---
@@ -161,7 +159,7 @@ reads it without either mod depending on the other.**
 **Example:**
 - Mod A (Telemetry) writes to `mod_telemetry_events`
 - Mod B (Live Map) reads from `mod_telemetry_events` and displays on a web dashboard
-- Both mods only depend on `a3sql_sql`
+- Both mods only depend on `a3sql_database`
 - Neither mod knows the other exists
 
 This decouples mod dependencies at the config level while still allowing data
@@ -250,7 +248,7 @@ external tools:
 - Use `INTEGER PRIMARY KEY` for auto-incrementing IDs
 - Use prepared statements for user input: `SELECT * FROM table WHERE uid = $1`
 - Use `IF EXISTS` before `DROP TABLE`
-- Clean up old data: `DELETE FROM events_shots WHERE timestamp < datetime('now', '-30 days')`
+- Clean up old data: `DELETE FROM events_shots WHERE created_at < datetime('now')` — note: only the `'now'` and `'localtime'` modifiers are supported; date arithmetic like `datetime('now', '-30 days')` is not
 - Batch INSERTs when importing large datasets: use multi-VALUES format
 - Use `LIMIT` + `OFFSET` for pagination when SELECTing many rows
 - Run analytics/report queries during mission end, not mid-game
@@ -268,7 +266,7 @@ class CfgPatches {
         name = "My Tracker";
         author = "Me";
         requiredVersion = 2.02;
-        requiredAddons[] = {"a3sql_sql", "cba_xeh"};
+        requiredAddons[] = {"a3sql_database", "cba_xeh"};
         units[] = {};
         weapons[] = {};
     };
@@ -299,9 +297,11 @@ addMissionEventHandler ["PlayerConnected", {
     ["INSERT INTO mytracker_events (event_type, pos_x, pos_y, mission_name) VALUES ('connect', 0, 0, $1)", "a3sql", [missionName]] call a3sql_fnc_execute;
 }];
 
-// Clean up old events every 10 minutes
+// Store timestamps as unix epoch so they are comparable:
+//   INSERT ... VALUES (unix_timestamp())
+// Clean up rows older than 7 days (604800 s):
 [{
-    ["DELETE FROM mytracker_events WHERE created_at < datetime('now', '-7 days')"] call a3sql_fnc_execute;
+    ["DELETE FROM mytracker_events WHERE created_at < unix_timestamp() - 604800"] call a3sql_fnc_execute;
 }, [], 600] call CBA_fnc_addPerFrameHandler;
 ```
 

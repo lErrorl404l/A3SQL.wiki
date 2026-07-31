@@ -4,17 +4,21 @@ A3SQL supports three ways to extend its functionality, from simple SQF functions
 
 ## 1. SQF Functions (Lightest)
 
-Register an SQF function callable from SQL as `fn_<name>()`:
+Register an SQF function callable from SQL as `fn_<name>()`. The extension
+records the name and arg count, then dispatches invocation back to Arma via
+the `RVExtensionRegisterCallback` callback (registered by CBA), so your SQF
+handles the actual evaluation:
 
 ```sqf
-// Register
-["register_function", ["my_func", 2]] call a3sql_fnc_execute;
+// Register: name, arg count, body (body is forwarded to the SQF callback)
+["register_function", ["my_func", 2, "hint _this"]] call a3sql_fnc_execute;
 
-// Use in SQL
+// Use in SQL — the engine calls back into SQF with the args
 _result = ["SELECT fn_my_func('a', 'b') FROM t"] call a3sql_fnc_execute;
 ```
 
-SQF functions are tracked by name only — the actual evaluation is handled by your SQF code before calling `fn_execute.sqf`.
+The registered body is dispatched to SQF through the callback; if no
+callback is registered (no CBA), SQF-registered functions return an error.
 
 ## 2. Rust Trait Plugins
 
