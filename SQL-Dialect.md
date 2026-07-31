@@ -16,7 +16,7 @@ _result = ["SELECT * FROM weapons WHERE name %% 'm4'"] call a3sql_fnc_execute;
 | **SQL** | CREATE/DROP TABLE/INDEX, INSERT, SELECT, UPDATE, DELETE, REPLACE INTO, TRUNCATE, RENAME, **CREATE/DROP VIEW**, **CREATE/DROP TRIGGER** |
 | **Advanced SQL** | JOINs (CROSS/INNER/LEFT/**FULL OUTER**/**NATURAL**/**USING**), GROUP BY/HAVING, ORDER BY/LIMIT/OFFSET, UNION/**EXCEPT**/**INTERSECT**, CTE (**WITH RECURSIVE**), subqueries |
 | **Expressions** | `%%` fuzzy match, LIKE, BETWEEN, IN, IS NULL, CASE WHEN, EXISTS, CAST |
-| **Functions** | UPPER/LOWER, LENGTH, SUBSTR, TRIM, CONCAT, COALESCE/IFNULL, ROUND, ABS, NOW()/CURRENT_TIMESTAMP, POW/POWER, SQRT, CEIL/CEILING, FLOOR, SIGN, REPLACE, **COUNT(DISTINCT col)**, **fn_\*** (plugin), aggregate (SUM/AVG/MIN/MAX) |
+| **Functions** | UPPER/LOWER, LENGTH, SUBSTR, TRIM/LTRIM/RTRIM, INSTR, CONCAT, COALESCE/IFNULL, ROUND, ABS, NOW()/CURRENT_TIMESTAMP, DATETIME() (with SQLite modifiers: `'+1 day'`, `'-30 days'`, `'+3 hours'`), DATE()/TIME()/STRFTIME()/UNIX_TIMESTAMP(), TYPEOF, CHAR, RANDOM, POW/POWER, SQRT, CEIL/CEILING, FLOOR, SIGN, REPLACE, **COUNT(DISTINCT col)**, **fn_\*** (plugin), aggregate (SUM/AVG/MIN/MAX) |
 | **SQF Eval** | `SQF_EVAL(expr)` — evaluate SQF expressions inline, ~55 native commands (math, string, array, type), full wiki command dispatch (2,700+ commands), returns NULL for game-engine-only commands |
 | **Window** | ROW_NUMBER, RANK, DENSE_RANK with OVER/PARTITION BY/ORDER BY / **ROWS BETWEEN** |
 | **Constraints** | PRIMARY KEY, NOT NULL, DEFAULT, **CHECK** (enforced), **FOREIGN KEY** (enforced, **CASCADE**), AUTO_INCREMENT |
@@ -167,6 +167,9 @@ CREATE TABLE attachments (id STRING PRIMARY KEY, weaponId STRING, name STRING, m
 
 -- CRUD
 INSERT INTO weapons VALUES ('rhs_m4a1', 'M4A1', '5.56x45mm', 368.3);
+-- INTEGER PRIMARY KEY auto-assigns a rowid when omitted (SQLite semantics):
+--   CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT);
+--   INSERT INTO t (v) VALUES ('x');   -- id becomes 1, then 2, ...
 SELECT * FROM weapons WHERE caliber = '5.56x45mm';
 SELECT name, caliber FROM weapons WHERE barrelLength > 400.0 ORDER BY barrelLength DESC;
 UPDATE weapons SET caliber = '7.62x39mm' WHERE id = 'ak74';

@@ -248,7 +248,7 @@ external tools:
 - Use `INTEGER PRIMARY KEY` for auto-incrementing IDs
 - Use prepared statements for user input: `SELECT * FROM table WHERE uid = $1`
 - Use `IF EXISTS` before `DROP TABLE`
-- Clean up old data: `DELETE FROM events_shots WHERE created_at < datetime('now')` — note: only the `'now'` and `'localtime'` modifiers are supported; date arithmetic like `datetime('now', '-30 days')` is not
+- Clean up old data: `DELETE FROM events_shots WHERE created_at < datetime('now', '-30 days')` — SQLite-style modifiers supported
 - Batch INSERTs when importing large datasets: use multi-VALUES format
 - Use `LIMIT` + `OFFSET` for pagination when SELECTing many rows
 - Run analytics/report queries during mission end, not mid-game
@@ -297,11 +297,10 @@ addMissionEventHandler ["PlayerConnected", {
     ["INSERT INTO mytracker_events (event_type, pos_x, pos_y, mission_name) VALUES ('connect', 0, 0, $1)", "a3sql", [missionName]] call a3sql_fnc_execute;
 }];
 
-// Store timestamps as unix epoch so they are comparable:
-//   INSERT ... VALUES (unix_timestamp())
-// Clean up rows older than 7 days (604800 s):
+// Clean up old events every 10 minutes — datetime() supports SQLite-style
+// modifiers: '+1 day', '-30 days', '+3 hours', etc.
 [{
-    ["DELETE FROM mytracker_events WHERE created_at < unix_timestamp() - 604800"] call a3sql_fnc_execute;
+    ["DELETE FROM mytracker_events WHERE created_at < datetime('now', '-7 days')"] call a3sql_fnc_execute;
 }, [], 600] call CBA_fnc_addPerFrameHandler;
 ```
 
