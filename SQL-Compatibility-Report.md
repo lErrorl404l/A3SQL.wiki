@@ -12,9 +12,11 @@ same C ABI Arma uses), so the report reflects actual behavior, not theory.
 
 ```
 tools/sql_corpus/
-├── 01_stats.sql      # kill tracking, leaderboards, aggregates, TTL cleanup
-├── 02_admin.sql      # ban/kick queues, whitelists, audit trails
-└── 03_loadouts.sql   # template CRUD, fuzzy search, progression, FK cascade
+├── 01_stats.sql            # kill tracking, leaderboards, aggregates, TTL cleanup
+├── 02_admin.sql            # ban/kick queues, whitelists, audit trails
+├── 03_loadouts.sql         # template CRUD, fuzzy search, progression, FK cascade
+└── 04_sqf_persistence.sql  # profileNamespace-style key-value, player blobs,
+                            #   stat counters, event feeds, per-player state maps
 ```
 
 ## Running it
@@ -27,7 +29,7 @@ python3 tools/sql_compat_report.py
 python3 tools/sql_compat_report.py --bin a3sql_x64.so
 ```
 
-Current result: **42/42 statements pass** across all three domains.
+Current result: **71/71 statements pass** across all four domains.
 
 ## Testing YOUR mod's SQL
 
@@ -36,6 +38,12 @@ Drop your own queries into a file and run it through the same runner:
 ```bash
 python3 tools/sql_compat_report.py my_mod.sql
 ```
+
+No SQL in your mod? The SQF-persistence corpus (`04_sqf_persistence.sql`)
+models what mods actually do today — `profileNamespace` key-value stores,
+ACE-Arsenal-style loadout blobs, stat counters, missionNamespace event
+feeds, per-player state maps. Run it to see the a3sql equivalent of each
+pattern works before you migrate.
 
 File format — plain SQL, one statement per line (may span lines, end with `;`):
 
@@ -59,6 +67,7 @@ The corpus is not a formality — it has already caught real engine gaps:
 | Gap | Query shape | Status |
 |---|---|---|
 | Self-referential UPDATE | `UPDATE t SET col = col + 1` | **Fixed** — SET now evaluates with row context |
+| Composite primary keys | `PRIMARY KEY (uid, state_key)` | **Fixed** — table-level constraints now mark all columns; duplicates rejected |
 | Auto rowid PK | `INSERT INTO t (v) VALUES ('x')` | **Fixed** — INTEGER PRIMARY KEY auto-assigns |
 | Date arithmetic | `WHERE ts < datetime('now', '-7 days')` | **Fixed** — SQLite modifiers supported |
 | SQLite functions | `instr/ltrim/rtrim/typeof/char/strftime` | **Fixed** |
