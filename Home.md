@@ -14,6 +14,7 @@ _result = ["SELECT name, score FROM players WHERE score > 1000 ORDER BY score DE
 
 - **[Getting Started](Getting-Started)** — Full worked example
 - **[SQL Dialect](SQL-Dialect)** — Supported SQL syntax
+- **[SQL Compatibility Report](SQL-Compatibility-Report)** — Test your mod's SQL against the real engine
 - **[Production Readiness](Production-Readiness)** — Deployment status, gaps, and the 30-minute production checklist
 - **[CBA Settings](CBA-Settings)** — Addon Configuration options
 - **[Security](Security)** — Parameterized queries, TCP authentication
