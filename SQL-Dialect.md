@@ -162,6 +162,8 @@ CREATE TABLE weapons (id STRING PRIMARY KEY, name STRING, caliber STRING, barrel
 CREATE TABLE attachments (id STRING PRIMARY KEY, weaponId STRING, name STRING, mass FLOAT);
 
 -- Types: STRING, INT, FLOAT, BOOL, STRINGS[], FLOATS[]
+-- Array columns accept ARRAY[...] literals:
+--   INSERT INTO t (tags, weights) VALUES (ARRAY['a','b'], ARRAY[1.5, 2.5])
 
 -- CRUD
 INSERT INTO weapons VALUES ('rhs_m4a1', 'M4A1', '5.56x45mm', 368.3);

@@ -59,6 +59,10 @@ If CBA credentials are set (`a3sql_database_listener_user` / `a3sql_database_lis
 < [0,"OK",...]
 ```
 
+On shared/dedicated hosts, `listener_require_auth = true` in `a3sql.toml`
+forces `LOGIN` on every connection even with no credentials configured
+(anonymous connections are rejected until credentials are set).
+
 See [Security](Security) for details.
 
 ## Examples
