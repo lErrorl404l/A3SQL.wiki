@@ -86,6 +86,36 @@ re-import." Saves remain NOT forward/backward compatible across versions
 | Multiplayer server (public, dedicated host) | **Yes** | Set listener credentials; back up `a3sql_data/` |
 | Big mod (heavy SQL, big datasets) | **Yes with SQL pass** | Run own SQL through the smoke test; paginate >30 KB results |
 
+## Data-volume envelope (what fits in memory)
+
+A3SQL is an **in-memory** engine: the whole database lives in RAM, and every
+`SAVE` writes a full snapshot of it. That is the right shape for a mod data
+store (settings, loadouts, leaderboards, kv state, small-moderate tables) and
+the wrong shape for a telemetry sink. Know the envelope:
+
+| Volume | Works? | Notes |
+|---|---|---|
+| < 10k rows | **Yes, trivially** | Save is sub-millisecond; memory negligible |
+| 10k–100k rows | **Yes** | ~1 MB RAM per 100k simple rows; save ~ms |
+| 100k–500k rows | **Yes with care** | Watch save size: a 500k-row table saves a multi-MB snapshot every autosave (30s) |
+| > 500k rows / high-write | **No — not this engine** | Memory grows unbounded and every save rewrites the whole DB; use a real embedded DB for telemetry-scale data |
+
+Practical guidance for mods:
+- **Keep tables < ~100k rows.** Everything up to that is snappy; beyond it,
+  save time and RAM start to matter.
+- **Bulk-export large data out of the engine, not through it.** >30 KB result
+  sets now fail loudly with a cursor hint — page with `cursor create` +
+  `cursor fetch <name> [limit]`, or export to CSV/JSON files via
+  `export_to_file`.
+- **The 30 KB contract** (unchanged, now explicit): any single response larger
+  than `OUTPUT_BUF_SIZE = 30720` (Arma's `callExtension` ceiling) returns
+  `ERR_EXEC "Result exceeds output buffer … use cursor"` — never silent
+  truncation. Exact-fit and smaller responses are byte-identical.
+- **Autosave cadence**: the 30s autosave thread holds the same DB mutex as
+  queries — a large save briefly blocks new statements. At <100k rows this is
+  sub-millisecond; at hundreds of thousands of rows it becomes a visible
+  hitch. Keep data small or disable autosave and save on mission end.
+
 ## The 30-minute production checklist
 
 1. `python3 tools/sql_smoke_test.py tools/smoke_test.sql` → all PASS
@@ -93,3 +123,4 @@ re-import." Saves remain NOT forward/backward compatible across versions
 3. Set listener credentials via CBA settings (or `listener_require_auth = true` in `a3sql.toml`)
 4. Point `a3sql_database_auto_save_path` somewhere backed up; test a restore (corrupt the save, confirm the `.bak` fallback)
 5. Verify a >30 KB SELECT errors cleanly, then paginate or use cursors
+6. Size-check your tables against the data-volume envelope above; keep <100k rows
