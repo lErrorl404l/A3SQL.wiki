@@ -104,9 +104,9 @@ Practical guidance for mods:
 - **Keep tables < ~100k rows.** Everything up to that is snappy; beyond it,
   save time and RAM start to matter.
 - **Bulk-export large data out of the engine, not through it.** >30 KB result
-  sets now fail loudly with a cursor hint — page with `cursor create` +
-  `cursor fetch <name> [limit]`, or export to CSV/JSON files via
-  `export_to_file`.
+  sets fail loudly with a cursor hint on every path (FFI and server) — page
+  with `cursor create` + `cursor fetch <name> [limit]`, or export to CSV/JSON
+  files via `export_to_file` (which bypasses the response buffer entirely).
 - **The 30 KB contract** (unchanged, now explicit): any single response larger
   than `OUTPUT_BUF_SIZE = 30720` (Arma's `callExtension` ceiling) returns
   `ERR_EXEC "Result exceeds output buffer … use cursor"` — never silent
