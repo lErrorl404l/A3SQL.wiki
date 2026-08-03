@@ -1,29 +1,64 @@
 # CBA Settings
 
-All settings are under the **A3SQL** category in CBA Settings (in-game → Options → Addon Options).
+Every A3SQL option for the person running the server lives in CBA Settings.
+In game, open **Options → Addon Configuration → A3SQL**. The settings are
+read on the server only, so configure them on the machine that hosts the
+mission.
 
-| Setting | Type | Default | Description |
-|---------|------|---------|-------------|
-| `a3sql_listener_enabled` | CHECKBOX | true | Start TCP listener at game boot for external queries |
-| `a3sql_database_listener_port` | EDITBOX | `33306` | TCP port for external query listener |
-| `a3sql_database_listener_bind` | EDITBOX | `127.0.0.1` | IP to bind to: `127.0.0.1` (localhost) or `0.0.0.0` (network) |
-| `a3sql_database_listener_user` | EDITBOX | (empty) | Username required for TCP login. Empty = anonymous access |
-| `a3sql_database_listener_password` | EDITBOX | (empty) | Password required for TCP login. Empty = anonymous access |
-| `a3sql_auto_save` | CHECKBOX | false | Auto-save database to file when mission ends |
-| `a3sql_auto_load` | CHECKBOX | false | Restore database from file when mission starts |
-| `a3sql_database_auto_save_path` | EDITBOX | `a3sql_autosave.bin` | File path relative to the extension data dir (`a3sql_data/`) |
-| `a3sql_log_level` | LIST | INFO (2) | Verbosity: ERROR(0), WARN(1), INFO(2), DEBUG(3) |
+## The settings
 
-**Auto-start behavior**: When `a3sql_listener_enabled` is true, the TCP listener starts at game boot (main menu) — no mission required. Credentials are applied before the listener starts.
+### 1. TCP listener
+
+| Setting | Type | Default | What it does |
+|---|---|---|---|
+| Enable TCP Listener | CHECKBOX | on | Start the query port when A3SQL loads on the server. No mission script needed. |
+| Listener Port | EDIT | `33306` | Port the query listener listens on. |
+| Listener Bind Address | EDIT | `127.0.0.1` | Registered for a future release. The in-game listener always binds to `127.0.0.1` (this machine only). To expose the database on the network, run the [standalone server](Standalone-Server) with `--bind 0.0.0.0`. |
+| Listener Username | EDIT | (empty) | Username clients must send in `LOGIN <user> <pass>`. |
+| Listener Password | EDIT | (empty) | Password clients must send in `LOGIN <user> <pass>`. |
+
+Credentials are handed to the extension before the listener starts, but only
+when **both** username and password are filled in. The listener is fail-closed:
+with empty credentials it refuses every connection until you set them. See
+[Security](Security).
+
+### 2. Persistence
+
+| Setting | Type | Default | What it does |
+|---|---|---|---|
+| Auto-Save | CHECKBOX | off | Save the whole database to disk when the mission ends. |
+| Auto-Load | CHECKBOX | off | Load the saved database when a mission starts. |
+| Auto-Save File | EDIT | `a3sql_autosave.bin` | File name, relative to the data directory (`a3sql_data/` next to the extension). |
+
+Turn both on for persistence across restarts: Auto-Load restores the database
+at mission start, Auto-Save writes it back when the mission ends. Saves are
+crash-safe (temp file plus atomic rename, `.bak` fallback, checksum verified
+on load). See [Security](Security) and
+[Production Readiness](Production-Readiness).
+
+### 3. Logging
+
+| Setting | Type | Default | What it does |
+|---|---|---|---|
+| Log Level | LIST | INFO | How chatty A3SQL is in the server RPT. `ERROR`, `WARN`, `INFO`, or `DEBUG`. `DEBUG` is only for chasing problems. |
+
+## Auto-start behavior
+
+When Enable TCP Listener is on, the listener starts automatically on the
+server as soon as the addon initializes. Credentials are applied before the
+listener starts.
 
 ## Setting from SQF
 
-Override settings in a mission's `init.sqf` or `description.ext`:
+A mission can override any setting with `CBA_fnc_setVar`, for example in
+`init.sqf`:
 
 ```sqf
-// In init.sqf
 ["a3sql_database_listener_port", 33307] call CBA_fnc_setVar;
 ["a3sql_listener_enabled", true] call CBA_fnc_setVar;
 ["a3sql_auto_save", true] call CBA_fnc_setVar;
 ["a3sql_database_auto_save_path", "my_mission_stats.bin"] call CBA_fnc_setVar;
 ```
+
+The override must be in place before the addon reads the setting (server
+init).

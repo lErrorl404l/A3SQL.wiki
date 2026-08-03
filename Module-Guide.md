@@ -1,6 +1,14 @@
-# a3sql Module Integration Guide
+# A3SQL Module Guide
 
-Documentation for modders and scripters who want to store, share, and query data using a3sql.
+Adding a3sql as a dependency gives your mod a shared, in-memory SQL database
+inside the server: store player stats, loadouts, event logs, or mission state
+with plain SQL, persist it across restarts, and read or write the same tables
+from any other a3sql-integrated mod. No external database to install, no
+PBO-side parsing. Just `call` an SQF function.
+
+This guide covers integration for modders and scripters: dependency setup, the
+SQF function API, table-naming conventions, the security model, and a worked
+example.
 
 - [1. Adding a3sql as a dependency](#1-adding-a3sql-as-a-dependency)
 - [2. Function reference](#2-function-reference)
@@ -40,39 +48,47 @@ requiredAddons[] = {"a3sql_database", "a3sql_patch_core", "cba_xeh"};
 
 ## 2. Function reference
 
-All functions take an optional extension name as the last parameter (defaults to `"a3sql"`). They return a parsed result array `[code, "status", data]` where `code == 0` means success.
+All functions take an optional extension name as the last parameter (defaults
+to `"a3sql"`). They return a parsed result array `[code, "status", data]` where
+`code == 0` means success.
+
+Five frequently used functions have short `a3sql_fnc_*` aliases; everything
+else uses the full `a3sql_database_fnc_*` name:
 
 ### Core SQL
 
 | Function | Description |
 |---|---|
 | `a3sql_fnc_execute` | Run SQL. Supports parameterized queries via `$1`, `$2` |
-| `a3sql_fnc_executePrepared` | Run a prepared statement by name with params |
-| `a3sql_fnc_executeTimed` | Same as execute, logs to RPT if query takes >10ms |
-| `a3sql_fnc_prepare` | Prepare a named statement for repeated use |
+| `a3sql_database_fnc_executePrepared` | Run a prepared statement by name with params |
+| `a3sql_database_fnc_executeTimed` | Same as execute, logs to RPT if query takes >10ms |
+| `a3sql_database_fnc_prepare` | Prepare a named statement for repeated use |
 | `a3sql_fnc_selectAll` | SELECT with auto-pagination for large result sets |
 | `a3sql_fnc_selectArray` | SELECT returning rows as arrays (skips column headers) |
 | `a3sql_fnc_selectMap` | SELECT returning rows as hash maps (column name -> value) |
+| `a3sql_database_fnc_sqlEscape` | Escape a string for safe inline use in SQL |
 
 ### Persistence
 
 | Function | Description |
 |---|---|
-| `a3sql_fnc_save` | Save full database to binary file |
-| `a3sql_fnc_load` | Restore full database from binary file |
-| `a3sql_fnc_exportJSON` | Export a table as JSON |
+| `a3sql_database_fnc_save` | Save full database to binary file |
+| `a3sql_database_fnc_load` | Restore full database from binary file |
+| `a3sql_database_fnc_exportJSON` | Export a table as JSON |
 | `a3sql_fnc_exportCSV` | Export a table as CSV |
-| `a3sql_fnc_exportSQL` | Export the full database as SQL dump |
-| `a3sql_fnc_loadJSON` | Load JSON data into a table |
-| `a3sql_fnc_dumpSQL` | Alias for `exportSQL` |
+| `a3sql_database_fnc_exportSQL` | Export the full database as SQL dump |
+| `a3sql_database_fnc_loadJSON` | Load JSON data into a table |
+| `a3sql_database_fnc_dumpSQL` | Alias for `exportSQL` |
 
 ### Initialize and settings
 
 | Function | Description |
 |---|---|
-| `a3sql_fnc_init` | Initialize extension, print version to RPT |
-| `a3sql_fnc_settings` | Register CBA settings (called automatically via PreInit) |
-| `a3sql_fnc_postInit` | Set up auto-save/load hooks (called automatically) |
+| `a3sql_database_fnc_init` | Initialize the extension: print version to RPT, push TCP credentials, start the listener if enabled |
+
+CBA settings are registered automatically at preInit, and the auto-save /
+auto-load hooks are wired up at postInit. Your mod doesn't call those steps
+itself. See [CBA Settings](CBA-Settings.md).
 
 ### Basic usage
 
@@ -88,12 +104,12 @@ _result = ["SELECT name, score FROM players ORDER BY score DESC"] call a3sql_fnc
 _result = ["SELECT * FROM players WHERE uid = $1", "a3sql", ["76561198000000001"]] call a3sql_fnc_execute;
 
 // Prepared statement
-["get_player", "SELECT name, score FROM players WHERE uid = $1"] call a3sql_fnc_prepare;
-_result = ["get_player", ["76561198000000001"]] call a3sql_fnc_executePrepared;
+["get_player", "SELECT name, score FROM players WHERE uid = $1"] call a3sql_database_fnc_prepare;
+_result = ["get_player", ["76561198000000001"]] call a3sql_database_fnc_executePrepared;
 
 // Persistence
-["mydata.bin"] call a3sql_fnc_save;
-["mydata.bin"] call a3sql_fnc_load;
+["mydata.bin"] call a3sql_database_fnc_save;
+["mydata.bin"] call a3sql_database_fnc_load;
 ```
 
 ## 2.5 Addon reference
@@ -216,8 +232,13 @@ The TCP listener (enabled by default, port 33306) accepts SQL queries from
 external tools:
 
 - Binds to `127.0.0.1` by default (localhost only)
-- Set a username and password in CBA settings to require `LOGIN` before queries
-- Change the bind address to `0.0.0.0` only if you need remote access across a network
+- `LOGIN` is required before any query, and authentication is fail-closed:
+  with no credentials configured, LOGIN can never succeed, and every query is
+  rejected with `ERR_AUTH` until a successful LOGIN
+- Credential comparison is constant-time, so timing side channels can't leak
+  the password
+- Change the bind address to `0.0.0.0` only if you need remote access across a
+  network (see the standalone server `--bind 0.0.0.0` option)
 - The extension runs in-process with the game and has access to the game's
   in-memory database
 
@@ -250,7 +271,7 @@ external tools:
 - Use `IF EXISTS` before `DROP TABLE`
 - Clean up old data: `DELETE FROM events_shots WHERE created_at < datetime('now', '-30 days')` — SQLite-style modifiers supported
 - Batch INSERTs when importing large datasets: use multi-VALUES format
-- Use `LIMIT` + `OFFSET` for pagination when SELECTing many rows
+- Responses over 30 KB fail loudly with a cursor hint — page large result sets with `cursor create <name> <query>` + `cursor fetch <name> [limit]` (LIMIT/OFFSET alone can't shrink a single response past the cap)
 - Run analytics/report queries during mission end, not mid-game
 - Use `call a3sql_fnc_selectMap` instead of `call a3sql_fnc_execute` for easier data access
 

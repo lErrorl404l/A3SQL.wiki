@@ -1,11 +1,15 @@
 # Development Setup
 
-Setting up your environment to build and test A3SQL locally, following ACE3/CBA conventions.
+This page walks you through a working A3SQL development environment: build the
+extension, build the addons, and test in-game with file patching so SQF changes
+apply on the next mission restart instead of a full PBO rebuild. If you only
+want to use A3SQL inside your own mod, you don't need any of this. See the
+[Module Guide](Module-Guide.md).
 
 ## Prerequisites
 
-- [Rust](https://rustup.rs/) 1.80+
-- [HEMTT](https://hemtt.dev/) 1.20+
+- [Rust](https://rustup.rs/) stable, at or above the `rust-version` declared in `extension/Cargo.toml`
+- [HEMTT](https://hemtt.dev/)
 - [UV](https://docs.astral.sh/uv/) (recommended for Python tools)
 - Arma 3 (for in-game testing)
 - CBA_A3 (workshop or source)
@@ -80,7 +84,7 @@ CI signs each release with a per-release ephemeral key.
 ### Rust tests (CI — fastest feedback)
 
 ```bash
-cargo test --manifest-path extension/Cargo.toml   # 524 tests
+cargo test --manifest-path extension/Cargo.toml   # full test suite
 cargo clippy --manifest-path extension/Cargo.toml --all-targets -- -D warnings
 cargo fmt --check                                  # formatting
 ```

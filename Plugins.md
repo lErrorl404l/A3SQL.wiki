@@ -1,6 +1,10 @@
 # Plugins
 
-A3SQL supports three ways to extend its functionality, from simple SQF functions to full native C/Rust plugins.
+Plugins let your mod expose custom functions inside SQL. Register an SQF
+function, compile a Rust function into a custom build of the extension, or drop
+a native C shared library into the plugin directory. Each surfaces as a
+`fn_<name>()` function you can call from any SELECT, alongside the built-in SQL
+functions.
 
 ## 1. SQF Functions (Lightest)
 
@@ -10,8 +14,8 @@ the `RVExtensionRegisterCallback` callback (registered by CBA), so your SQF
 handles the actual evaluation:
 
 ```sqf
-// Register: name, arg count, body (body is forwarded to the SQF callback)
-["register_function", ["my_func", 2, "hint _this"]] call a3sql_fnc_execute;
+// Register: "register_function <name> <argc> <body>" — one space-joined string
+"register_function my_func 2 hint _this" call a3sql_fnc_execute;
 
 // Use in SQL — the engine calls back into SQF with the args
 _result = ["SELECT fn_my_func('a', 'b') FROM t"] call a3sql_fnc_execute;
@@ -20,7 +24,13 @@ _result = ["SELECT fn_my_func('a', 'b') FROM t"] call a3sql_fnc_execute;
 The registered body is dispatched to SQF through the callback; if no
 callback is registered (no CBA), SQF-registered functions return an error.
 
-## 2. Rust Trait Plugins
+## 2. Rust Trait Plugins (extension source)
+
+For functions compiled into the extension itself. This path is for maintainers
+shipping their own build of the extension. Stock releases do not include
+third-party Rust plugins. If you're integrating a3sql into your own mod, the
+SQF functions (section 1) or C ABI plugins (section 3) cover the same need
+without rebuilding the extension.
 
 For built-in extensions compiled into the DLL:
 

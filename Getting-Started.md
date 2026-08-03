@@ -1,16 +1,20 @@
-# A3SQL — Worked Example
+# Getting Started: Your First A3SQL Mod
 
-This guide walks through building a simple Arma 3 mod that uses A3SQL to
-persist player stats between missions.
+This guide builds a small stats mod end to end. It tracks how many times each player has been killed, keeps the scores across missions, and shows a leaderboard. When you're done you'll have a working mod that creates a table, records an event, saves it to disk, and reads it back.
 
----
+## What You Need
 
-## 1. Project Setup
+- Arma 3
+- The latest release of [CBA](https://github.com/CBATeam/CBA_A3/releases)
+- The latest release of A3SQL
 
-Your mod needs A3SQL and CBA_A3 as dependencies.
+Launch Arma with `-mod=@cba_a3;@a3sql` (or add both mods in your launcher). Everything in this guide runs server-side, so a dedicated server or a hosted multiplayer session is the natural target.
+
+## Step 1: Depend on A3SQL and CBA
+
+A mod that uses A3SQL lists both CBA and A3SQL as addon dependencies. If you build with HEMTT, set them up in `.hemtt/project.toml`:
 
 ```toml
-# .hemtt/project.toml (your addon)
 name = "my-stats"
 prefix = "mystats"
 mainprefix = "z"
@@ -22,240 +26,143 @@ include = [
 ]
 ```
 
-## 2. CfgPatches
+Then declare the addons in `addons/main/config.cpp`:
 
 ```cpp
-// addons/main/config.cpp
 class CfgPatches {
     class mystats_main {
         name = "My Stats";
-        author = "Me";
-        requiredVersion = 2.02;
+        author = "You";
         requiredAddons[] = {"a3sql_main", "a3sql_database", "cba_main"};
         units[] = {};
         weapons[] = {};
     };
 };
-
-class CfgFunctions {
-    class mystats {
-        class main {
-            file = QPATHTO_FOLDER(main);
-            class postInit {};
-        };
-    };
-};
 ```
 
-## 3. Initialize Database
+`a3sql_main` is A3SQL's core mod definition, and `a3sql_database` is the SQL engine itself. CBA must load first so A3SQL's functions and settings exist before your code runs.
+
+## Step 2: Write the Mission init
+
+Database work belongs on the server. In your mission's `init.sqf`, guard everything with `isServer`:
 
 ```sqf
-// addons/main/fn_postInit.sqf
-#include "script_component.hpp"
-
-// Create the stats table once
-["mystats", "CREATE TABLE IF NOT EXISTS player_stats (
-    uid      STRING PRIMARY KEY,
-    kills    INT DEFAULT 0,
-    deaths   INT DEFAULT 0,
-    captures INT DEFAULT 0
-)"] call a3sql_fnc_execute;
-```
-
-## 4. Record Events
-
-```sqf
-// addons/main/fn_onKill.sqf
-#include "script_component.hpp"
-
-params ["_killer", "_victim"];
-
-private _uid = getPlayerUID _killer;
-// Use a parameterized query to avoid injection:
-// _result = [sql, extension, params] — response is [code, status, data]
-// where data = [["count"],[N]] — data select 1 is the first row
-_sql = "SELECT COUNT(*) FROM player_stats WHERE uid = $1";
-private _count = ([_sql, "a3sql", [_uid]] call a3sql_fnc_execute) select 2 select 1 select 0;
-if (_count == 0) then {
-    // First kill — insert the row (parameterized, injection-safe)
-    _sql = "INSERT INTO player_stats (uid, kills) VALUES ($1, 1)";
-    [_sql, "a3sql", [_uid]] call a3sql_fnc_execute;
-};
-```
-
-## 5. Query Stats
-
-```sqf
-// addons/main/fn_getStats.sqf
-#include "script_component.hpp"
-
-params ["_uid"];
-
-private _sql = "SELECT kills, deaths, captures FROM player_stats WHERE uid = $1";
-_result = [_sql, "a3sql", [_uid]] call a3sql_fnc_execute;
-// Returns [code, "OK", [["kills","deaths","captures"],[42,7,3]]]
-_result
-```
-
-## 6. Fuzzy Search
-
-Search player names or items with typo tolerance:
-
-```sqf
-_results = ["
-    SELECT name, uid FROM players WHERE name %% 'joh'
-"] call a3sql_fnc_execute;
-// Matches "John", "Johnson", "Johansson" via trigram similarity
-```
-
-## 7. Save & Load
-
-Persist the database between game sessions:
-
-```sqf
-// Server-side persistence
 if (isServer) then {
-    // Auto-load on mission start
+    // Step 3: create the table
+    // Step 5: load the previous save
+};
+```
+
+## Step 3: Create a Table
+
+```sqf
+if (isServer) then {
+    ["CREATE TABLE IF NOT EXISTS player_stats (
+        uid   STRING PRIMARY KEY,
+        name  STRING,
+        kills INT DEFAULT 0
+    )"] call a3sql_fnc_execute;
+};
+```
+
+`IF NOT EXISTS` keeps this safe to run on every mission start. The table has a STRING primary key for the player's Steam UID, plus a name and a kill counter. See the [SQL Dialect](SQL-Dialect) page for the full type list.
+
+## Step 4: Record an Event
+
+When a player dies, record the kill. This is the interesting part: a single UPSERT both inserts the row on a player's first kill and increments the counter on every kill after that. No separate count-then-insert dance needed.
+
+```sqf
+// initPlayerLocal.sqf, or any event handler that fires on the server
+private _uid  = getPlayerUID _killer;
+private _name = name _killer;
+
+["INSERT INTO player_stats (uid, name, kills) VALUES ($1, $2, 1)
+  ON CONFLICT (uid) DO UPDATE SET kills = kills + 1, name = $2",
+ "a3sql", [_uid, _name]] call a3sql_fnc_execute;
+```
+
+The `$1` and `$2` placeholders are filled with your values as separate parameters, never by string interpolation. That makes the query injection-safe: a hostile player name can't smuggle SQL into your statement. A3SQL also supports named prepared statements for the same purpose (`prepare <name> <sql>` and `execute_prepared <name> [args...]`).
+
+## Step 5: Persist It
+
+The engine is in-memory, so nothing survives a server restart unless you save it. Save the database when the mission ends and load it back at the next mission start:
+
+```sqf
+// init.sqf
+if (isServer) then {
+    // restore from the previous mission
     ["my_stats.bin"] call a3sql_fnc_load;
 
-    // Auto-save on mission end
+    // save when this mission ends
     addMissionEventHandler ["Ended", {
         ["my_stats.bin"] call a3sql_fnc_save;
     }];
 };
 ```
 
-## 8. RETURNING Clause
+`a3sql_fnc_load` and `a3sql_fnc_save` round-trip the whole database as one binary file. You can also let A3SQL handle this for you: the Auto-Save and Auto-Load [CBA settings](CBA-Settings) do the same thing with a path you configure, no code required.
 
-Get back the affected rows after INSERT/UPDATE/DELETE:
+Data volume: this is an in-memory engine. A few thousand rows is trivial, 10k to 100k rows is comfortable, and you should keep your tables under 100k rows. Mission-end saves hold the database mutex only briefly, so they won't stall gameplay.
 
-```sqf
-_result = ["INSERT INTO player_stats VALUES ('u2', 5, 2, 1) RETURNING *"] call a3sql_fnc_execute;
-// → [0, "OK", [["uid","kills","deaths","captures"],["u2",5,2,1]]]
+## Step 6: Query It Back
 
-_result = ["UPDATE player_stats SET kills = kills + 1 WHERE uid = 'u2' RETURNING uid, kills"] call a3sql_fnc_execute;
-// → [0, "OK", [["uid","kills"],["u2",6]]]
-```
-
-## 9. Views
-
-Define reusable queries:
+Read the leaderboard whenever you need it, for example in a dialog or a hint:
 
 ```sqf
-// Create a view
-_result = ["CREATE VIEW top_players AS SELECT * FROM player_stats ORDER BY kills DESC LIMIT 10"] call a3sql_fnc_execute;
-
-// Query it like a table
-_result = ["SELECT * FROM top_players WHERE deaths < 10"] call a3sql_fnc_execute;
-
-// Drop it
-["DROP VIEW top_players"] call a3sql_fnc_execute;
+private _result = ["SELECT name, kills FROM player_stats ORDER BY kills DESC LIMIT 10"] call a3sql_fnc_execute;
+// [0, "OK", [["name","kills"],["Scarface",42],["Ghost",37]]]
 ```
 
-## 10. Transactions
+Every `a3sql_fnc_*` call returns the same envelope: `[code, status, data]`.
 
-Group multiple writes atomically:
+- `code == 0` with status `"OK"` means success, and `data` holds the payload. For a SELECT, `data` is a header row followed by data rows: `[["name","kills"],["Scarface",42]]`.
+- Any other code is an error. `data` becomes a message you can log or show, for example `[-1,"ERR_TABLE","table 'player_stats' not found"]`.
+
+One gotcha: a SELECT whose result would exceed the 30KB response buffer does not get silently truncated. It returns an error that tells you to page the result with cursors (`cursor create <name> <query>`, then `cursor fetch <name> [limit]`). For mission-scale data you'll rarely hit this; if you do, the [SQL Dialect](SQL-Dialect) page covers it.
+
+## The Complete Example
+
+**init.sqf**
 
 ```sqf
-["BEGIN"] call a3sql_fnc_execute;
+if (isServer) then {
+    ["CREATE TABLE IF NOT EXISTS player_stats (
+        uid   STRING PRIMARY KEY,
+        name  STRING,
+        kills INT DEFAULT 0
+    )"] call a3sql_fnc_execute;
 
-["INSERT INTO log (event, time) VALUES ('mission_start', '2026-07-24')"] call a3sql_fnc_execute;
-["UPDATE server_stats SET missions = missions + 1"] call a3sql_fnc_execute;
+    ["my_stats.bin"] call a3sql_fnc_load;
 
-["COMMIT"] call a3sql_fnc_execute; // All or nothing
+    addMissionEventHandler ["Ended", {
+        ["my_stats.bin"] call a3sql_fnc_save;
+    }];
+};
 ```
 
-## 9. Export Data
+**initPlayerLocal.sqf** (server's event handler; hook `Killed` wherever your mission tracks deaths)
 
 ```sqf
-// Export to CSV for spreadsheets
-_result = ["player_stats"] call a3sql_fnc_exportCSV;
+private _uid  = getPlayerUID _killer;
+private _name = name _killer;
 
-// Full SQL dump for backup
-_backup = [] call a3sql_fnc_exportSQL;
+["INSERT INTO player_stats (uid, name, kills) VALUES ($1, $2, 1)
+  ON CONFLICT (uid) DO UPDATE SET kills = kills + 1, name = $2",
+ "a3sql", [_uid, _name]] call a3sql_fnc_execute;
+
+private _leaderboard = ["SELECT name, kills FROM player_stats ORDER BY kills DESC LIMIT 10"] call a3sql_fnc_execute;
+systemChat str _leaderboard;
 ```
 
-## 10. Full Example Mission
+That's the whole mod: create, record, persist, query.
 
-```
-my_mission.Altis/
-├── initServer.sqf
-└── initPlayerLocal.sqf
-```
+## Next Steps
 
-**initServer.sqf:**
-```sqf
-// Create tables at mission start
-["stats", "CREATE TABLE IF NOT EXISTS session_stats (
-    uid STRING PRIMARY KEY,
-    score INT
-)"] call a3sql_fnc_execute;
+- **[SQL Dialect](SQL-Dialect)**: the full syntax, joins, window functions, transactions, and more
+- **[CBA Settings](CBA-Settings)**: auto-save/load, log level, TCP listener configuration
+- **[Security](Security)**: parameterized queries and TCP authentication in depth
+- **[TCP Connector](TCP-Connector)**: query your database from Python or other external tools
+- **[Module Guide](Module-Guide)**: patterns for analytics, loadouts, persistence, and progression
+- **[Patch Framework](Patch-Framework)**: change weapon and vehicle values live, mid-mission, from SQL
 
-// Restore previous session data if available
-["session_data.bin"] call a3sql_fnc_load;
-
-// Save when mission ends
-addMissionEventHandler ["Ended", {
-    ["session_data.bin"] call a3sql_fnc_save;
-}];
-```
-
-**initPlayerLocal.sqf:**
-```sqf
-// Insert player on join (parameterized; PK conflict fails cleanly)
-private _sql = "INSERT INTO session_stats (uid, score) VALUES ($1, 0)";
-[_sql, "a3sql", [getPlayerUID player]] call a3sql_fnc_execute;
-
-// Query current scores
-_result = ["SELECT uid, score FROM session_stats ORDER BY score DESC LIMIT 10"] call a3sql_fnc_execute;
-systemChat format ["Scores: %1", _result];
-```
-
----
-
-## A3SQL API Reference
-
-All functions accept an optional extension name as the last parameter
-(defaults to `"a3sql"`). `a3sql_fnc_execute` is the exception: its signature
-is `execute(sql, extension, params)` — the optional `params` array is last.
-All return a parsed JSON array:
-
-```
-[code, "OK|ERR_*", data]
-```
-
-| Function | Purpose | Example |
-|----------|---------|---------|
-| `a3sql_fnc_execute(sql, ext, params)` | Run SQL (params via `$1`,`$2`) | `["SELECT * FROM t WHERE id = $1", "a3sql", [5]] call a3sql_fnc_execute` |
-| `a3sql_fnc_loadJSON(table, data)` | Import JSON data or file | `["items", loadFile "data.json"] call a3sql_fnc_loadJSON` |
-| `a3sql_fnc_exportJSON(table)` | Export table as JSON | `["items"] call a3sql_fnc_exportJSON` |
-| `a3sql_fnc_exportCSV(table)` | Export table as CSV | `["items"] call a3sql_fnc_exportCSV` |
-| `a3sql_fnc_exportSQL()` | Full DB SQL dump | `[] call a3sql_fnc_exportSQL` |
-| `a3sql_fnc_dumpSQL()` | Same as exportSQL | `[] call a3sql_fnc_dumpSQL` |
-| `a3sql_fnc_save(path)` | Save DB to binary file | `["data.bin"] call a3sql_fnc_save` |
-| `a3sql_fnc_load(path)` | Restore DB from file | `["data.bin"] call a3sql_fnc_load` |
-
-## External TCP Connection
-
-A3SQL exposes a simple TCP interface for external tools. Call once from SQF:
-
-```sqf
-// Start listener on port 33306 (default)
-["listen", []] call a3sql_fnc_execute;     // default port
-["listen", ["33307"]] call a3sql_fnc_execute; // custom port
-```
-
-Then from any external tool (Python, Node, bash):
-
-```python
-import socket
-s = socket.socket()
-s.connect(("127.0.0.1", 33306))
-s.sendall(b"SELECT name, score FROM players ORDER BY score DESC LIMIT 5\n")
-print(s.recv(65536).decode())
-s.close()
-```
-
-Each connection is line-based and handles multiple queries until the client
-sends `QUIT` (or `EXIT`). Only one listener can run at a time (bound to the
-game process).
+Released under the [Arma Public License Share Alike](https://www.bohemia.net/community/licenses/arma-public-license-share-alike) (APL-SA).

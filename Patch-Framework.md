@@ -1,6 +1,12 @@
 # A3SQL Patch Framework
 
-Live modification of in-game values without writing config.cpp compatibility patches.
+The patch framework lets your mission adjust in-game values at runtime from SQL
+rules: weapon stats, vehicle fuel and damage, textures and materials, unit
+skills, anything you can reach from SQF. Rules live in the `patch_rules` table
+and apply on the next frame. No mission restart, no config.cpp compatibility
+patches, no PBO rebuild. Because the rules are data, they can be written by the
+mission, by the in-game editor, or remotely over the TCP listener, and they
+survive restarts.
 
 ---
 
@@ -27,7 +33,13 @@ Live modification of in-game values without writing config.cpp compatibility pat
 
 Patch rules are stored in an SQL database (`patch_rules` table) and applied at
 runtime by SQF code. A CBA PerFrame handler periodically checks for new rules
-via a missionNamespace dirty-flag. When new rules are detected,
+via a dirty-flag on the patch namespace. When new rules are detected,
+`fn_applyAll` reads them in batches (LIMIT 50 pagination), iterates each
+wrapped in `try {} catch {}`, and applies the patch via target collection
+scoping, match-type filtering, and operator transforms.
+
+No mission restart, no config.cpp edits, no PBO rebuild. Write a row into
+`patch_rules` and the patch system applies it on the next frame.
 
 ## Addon Structure
 
@@ -38,29 +50,13 @@ The patch system is split into three focused addons following ACE3 conventions:
 | `a3sql_patch_core` | `a3sql_patch_core_fnc_*` | Core engine: rule application, PerFrame handler, target handlers, settings |
 | `a3sql_patch_editor` | `a3sql_patch_editor_fnc_*` | In-game rule editor dialog (`createDialog "a3sql_patch_editor"`) |
 | `a3sql_patch_operators` | `a3sql_patch_operators_fnc_*` | Value transformer functions (opAdd, opMul, etc.) |
-`fn_applyAll` reads them in batches (LIMIT 50 pagination), iterates each
-wrapped in `try {} catch {}`, and applies the patch via target collection
-scoping, match-type filtering, and operator transforms.
-
-No mission restart, no config.cpp edits, no PBO rebuild. Write a row into
-`patch_rules` and the patch system applies it on the next frame.
 
 ---
 
 ## Quick Start
 
 Load any Arma 3 mission with a3sql loaded, open the debug console or
-use init.sqf, and run:
-
-```sqf
-"a3sql" callExtension ["live_patch", ["texture", "myObject", "path\to\texture.paa"]];
-```
-
-The extension creates a `patch_rules` row with `target_type='texture'`,
-`property='myObject'`, `value='path\to\texture.paa'`. The PerFrame handler
-picks it up on the next cycle and applies the texture.
-
-Or insert a rule directly:
+use init.sqf, and insert a rule directly:
 
 ```sqf
 private _sql = "INSERT INTO patch_rules (name, active, match_type, match_value, target_type, property, operator, value) VALUES ('btr_fuel', 1, 'exact', 'B_MBT_01_cannon_F', 'vehicle', 'fuel', 'mul', '1.5')";
@@ -68,24 +64,33 @@ private _sql = "INSERT INTO patch_rules (name, active, match_type, match_value, 
 [] call a3sql_patch_core_fnc_reload;
 ```
 
+The PerFrame handler picks up the new rule on its next cycle and applies it.
+
+The `live_patch <target> <property> <value>` command is a shorthand that
+inserts a rule with `match_value=''`, `match_type='exact'`, and
+`operator='set'`. Because an empty `match_value` matches nothing under
+`match_type='exact'`, classname-targeted rules should use the direct INSERT
+above (or the in-game editor); `live_patch` is useful as a stub you then edit.
+See the Worked Example below.
+
 ---
 
 ## Architecture
 
 SQL stores all patch rules in the `patch_rules` table. A CBA PerFrame handler
-periodically checks for new rules via a missionNamespace dirty-flag
-(`a3sql_patch_dirty`). When new rules are detected, `fn_applyAll` reads them
-in batches (LIMIT 50 pagination), iterates each wrapped in `try {} catch {}`,
-and applies the patch via target collection scoping, match-type filtering, and
-operator transforms.
+periodically checks for new rules via a dirty-flag on the patch namespace
+(`a3sql_patch_namespace`, key `dirty`). When new rules are detected, `fn_applyAll`
+reads them in batches (LIMIT 50 pagination), iterates each wrapped in
+`try {} catch {}`, and applies the patch via target collection scoping,
+match-type filtering, and operator transforms.
 
 The flow:
 
 1. **init.sqf / postInit** -- `fn_postInit` creates `patch_rules` via
    `CREATE TABLE IF NOT EXISTS`, starts the PerFrame handler, and registers a
    JIP handler that re-applies patches on player connect.
-2. **PerFrame tick** -- Checks `a3sql_patch_dirty`. If dirty (or after 60s
-   timeout), calls `fn_applyAll`.
+2. **PerFrame tick** -- Checks the dirty-flag on the patch namespace. If dirty
+   (or after 60s timeout), calls `fn_applyAll`.
 3. **fn_applyAll** -- SELECTs active rules ordered by priority DESC, 50 at a
    time, wraps each in `try {} catch {}`, calls `fn_applyRule`.
 4. **fn_applyRule** -- Resolves target collection by `target_type`, filters by
@@ -679,6 +684,11 @@ The `operator` column determines what happens to each matched target.
 | **sqf_exec** | Compiles value as SQF code, calls with `[target]` | Arbitrary SQF, blocked by `a3sql_patch_allow_sqf_exec` setting |
 | **add** | `target addEventHandler [property, compile value]` | Adds event handler, tracks ID in `a3sql_patch_ehRegistry` variable |
 | **remove** | `target removeEventHandler [property, handlerId]` | Removes event handler by tracked ID |
+| **round** | Round the current value to N decimal places | `value` is the precision (default 0 = whole number) |
+| **clamp** | Clamp the current value to `[min, max]` | `value` is `"min|max"` (default `"0|100"`) |
+| **negate** | Negate a numeric value or invert a boolean string | Flips sign, or `"true"` ↔ `"false"` |
+| **replace** | Regex-replace substrings in the current value | `value` is `"search|replacement"` |
+| **format** | SQF `format` the current value | `value` is a format string; `%1` = current value, `%2` = target object |
 
 ### sqf_exec Security
 
@@ -712,6 +722,7 @@ Settings are registered under the **A3SQL Patch** category in CBA settings.
 | `a3sql_patch_log_level` | LIST | 2 (INFO) | Verbosity: 0=ERROR, 1=WARN, 2=INFO, 3=DEBUG |
 | `a3sql_patch_check_interval_hz` | SLIDER | 5 | PerFrame handler check rate in Hz. 0 = every frame |
 | `a3sql_patch_allow_sqf_exec` | CHECKBOX | false | Enable the `sqf_exec` operator (RCE risk) |
+| `a3sql_patch_stream_output` | CHECKBOX | false | Emit a chat notification for every rule application (see Real-time Streaming) |
 
 Log levels:
 - **0 (ERROR)**: Only critical failures.
@@ -868,7 +879,7 @@ _rule = (["mbt_fuel_boost"] call a3sql_patch_core_fnc_listRules);
 A Python 3 script for managing patch rules from outside the game via the TCP listener.
 
 ### Requirements
-- Python 3.10+ (stdlib only — no pip dependencies)
+- Python 3 (stdlib only, no pip dependencies)
 - TCP listener running on the target Arma 3 server (default port 33306)
 
 ### Usage
@@ -961,7 +972,7 @@ Validation errors are shown via `systemChat` when using the in-game editor. Inva
 
 The patch system automatically persists rules across mission restarts:
 
-- **On mission end**: `patch_rules` table is saved to binary file via `save patch_rules`
+- **After any rule change**: `patch_rules` is saved to binary via `save patch_rules`, debounced to 5 seconds after the last change
 - **On mission start**: Saved rules are restored via `load patch_rules` and automatically re-applied
 
 This ensures your patch rules survive between sessions without manual re-insertion.

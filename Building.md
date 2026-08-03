@@ -1,11 +1,17 @@
 # Building
 
-A3SQL has two build steps: the **Rust extension** (native DLL/SO) and the **Arma 3 addon** (PBO files via HEMTT).
+This page is for building A3SQL itself from source. If you just want to use
+A3SQL in your own mod, grab a release, add `a3sql_main` + `a3sql_database` to
+your `requiredAddons[]`, and skip straight to the [Module Guide](Module-Guide.md).
+None of this is needed to ship your mod.
+
+For A3SQL development there are two build steps: the **Rust extension**
+(native DLL/SO) and the **Arma 3 addon** (PBO files via HEMTT).
 
 ## Prerequisites
 
-- [Rust](https://rustup.rs/) 1.80+ (stable)
-- [HEMTT](https://hemtt.dev/) 1.20+ — Arma addon build tool
+- [Rust](https://rustup.rs/) stable, at or above the `rust-version` declared in `extension/Cargo.toml`
+- [HEMTT](https://hemtt.dev/) — Arma addon build tool
 - [CBA_A3](https://github.com/CBATeam/CBA_A3) — for addon compilation (HEMTT dev dependencies)
 - [UV](https://docs.astral.sh/uv/) (recommended) — Python tooling runner
 - Wine or Proton (optional) — for code signing on Linux (see Code Signing below)
@@ -29,7 +35,8 @@ hemtt build
 
 ## Cross-compilation
 
-The extension targets 4 architectures via `rust-toolchain.toml`:
+The extension builds for Linux and Windows, 32-bit and 64-bit each. Pick the
+`--target` triple for the platform you need:
 
 ```bash
 # Linux x86_64 (native)
@@ -48,7 +55,7 @@ cargo build --release --target i686-pc-windows-gnu --manifest-path extension/Car
 ## Testing
 
 ```bash
-cargo test --manifest-path extension/Cargo.toml   # 524 tests
+cargo test --manifest-path extension/Cargo.toml   # full test suite
 cargo clippy --manifest-path extension/Cargo.toml --all-targets -- -D warnings
 cargo fmt --check                                  # formatting
 hemtt check -p -e                                  # SQF + config validation

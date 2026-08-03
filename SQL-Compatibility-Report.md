@@ -1,35 +1,59 @@
 # SQL Compatibility Report
 
-Wondering whether A3SQL handles your mod's SQL before you commit to it? Run
-your queries through the compatibility report and get an instant answer.
+A3SQL is an embedded SQL engine, not a drop-in for SQLite or PostgreSQL. There
+is no external "compatibility spec" to consult — the engine itself is the
+spec. The only reliable way to know whether your mod's SQL will run is to run
+it against the real extension binary, which is exactly what this page is about.
 
-## What it is
+## Why test your own SQL against the engine
 
-`tools/sql_corpus/` holds realistic SQL workloads modeled on what real Arma
-mods do — stat trackers, admin command systems, loadout managers, player
-persistence. Each statement runs through the **real extension binary** (the
-same C ABI Arma uses), so the report reflects actual behavior, not theory.
+- **The dialect is its own.** A3SQL implements a SQL subset with its own
+  behavior (types like `STRINGS[]`, the `%%` fuzzy operator, cursor paging,
+  wrapping integer math). Queries that work in SQLite or MySQL are not
+  guaranteed to work here, and vice versa.
+- **A feature list is not a guarantee.** The dialect reference
+  ([SQL-Dialect](SQL-Dialect)) covers every verified feature, but it cannot
+  predict whether *your* query shape — compound expressions, nested subqueries,
+  odd NULL handling, a specific JOIN — is accepted. The only authority is the
+  engine.
+- **The binary is the ground truth.** The same C ABI Arma loads is what the
+  verification tooling runs against. If a statement passes there, it passes in
+  your mission.
 
-```
-tools/sql_corpus/
-├── 01_stats.sql            # kill tracking, leaderboards, aggregates, TTL cleanup
-├── 02_admin.sql            # ban/kick queues, whitelists, audit trails
-├── 03_loadouts.sql         # template CRUD, fuzzy search, progression, FK cascade
-└── 04_sqf_persistence.sql  # profileNamespace-style key-value, player blobs,
-                            #   stat counters, event feeds, per-player state maps
-```
+## How the engine is verified
 
-## Running it
+Everything documented in the dialect reference is checked against the real
+extension binary in three layers:
 
-```bash
-# Against a built binary (auto-detects a3sql_x64.so / release .so)
-python3 tools/sql_compat_report.py
+1. **Dialect sweep** — `tools/sql_dialect_sweep.py` runs checks across
+   DDL, DML, SELECT, JOINs, window functions, set operations, CTEs, functions,
+   transactions, and types:
 
-# Or with an explicit binary
-python3 tools/sql_compat_report.py --bin a3sql_x64.so
-```
+   ```bash
+   python3 tools/sql_dialect_sweep.py
+   ```
 
-Current result: **71/71 statements pass** across all four domains.
+2. **Compatibility corpus** — `tools/sql_corpus/` holds realistic SQL
+   workloads modeled on what real Arma mods do. Current result: **71/71
+   statements pass** across all four domains:
+
+   ```
+   tools/sql_corpus/
+   ├── 01_stats.sql            # kill tracking, leaderboards, aggregates, TTL cleanup
+   ├── 02_admin.sql            # ban/kick queues, whitelists, audit trails
+   ├── 03_loadouts.sql         # template CRUD, fuzzy search, progression, FK cascade
+   └── 04_sqf_persistence.sql  # profileNamespace-style key-value, player blobs,
+                               #   stat counters, event feeds, per-player state maps
+   ```
+
+   ```bash
+   python3 tools/sql_compat_report.py            # auto-detects the built binary
+   python3 tools/sql_compat_report.py --bin a3sql_x64.so
+   ```
+
+3. **Rust test suite** — the engine's unit and integration suites
+   (`cargo test`), plus the mod's own production SQL in `tools/smoke_test.sql`
+   (run through the real binary by `tools/sql_smoke_test.py`).
 
 ## Testing YOUR mod's SQL
 
@@ -38,12 +62,6 @@ Drop your own queries into a file and run it through the same runner:
 ```bash
 python3 tools/sql_compat_report.py my_mod.sql
 ```
-
-No SQL in your mod? The SQF-persistence corpus (`04_sqf_persistence.sql`)
-models what mods actually do today — `profileNamespace` key-value stores,
-ACE-Arsenal-style loadout blobs, stat counters, missionNamespace event
-feeds, per-player state maps. Run it to see the a3sql equivalent of each
-pattern works before you migrate.
 
 File format — plain SQL, one statement per line (may span lines, end with `;`):
 
@@ -60,6 +78,12 @@ SELECT name FROM my_table;
 INSERT INTO my_table VALUES (1, 'dup');
 ```
 
+No SQL in your mod? The SQF-persistence corpus (`04_sqf_persistence.sql`)
+models what mods actually do today — `profileNamespace` key-value stores,
+ACE-Arsenal-style loadout blobs, stat counters, missionNamespace event feeds,
+per-player state maps. Run it to see that the a3sql equivalent of each pattern
+works before you migrate.
+
 ## What the corpus found (and fixed)
 
 The corpus is not a formality — it has already caught real engine gaps:
@@ -74,10 +98,10 @@ The corpus is not a formality — it has already caught real engine gaps:
 
 ## How it differs from the smoke test
 
-- **Smoke test** (`sql_smoke_test.py`): the mod's *own* production SQL — a
-  regression gate for this repo's schema.
+- **Smoke test** (`sql_smoke_test.py` + `tools/smoke_test.sql`): the mod's
+  *own* production SQL — a regression gate for this repo's schema.
 - **Compatibility report** (this): realistic *third-party* workload shapes —
   a dialect-coverage gate that grows as mods surface new query patterns.
 
-Both run in CI on every push. If your mod hits something neither covers,
-add it to the corpus — it protects every future user.
+Both run in CI on every push. If your mod hits something neither covers, add it
+to the corpus — it protects every future user.
