@@ -69,7 +69,7 @@ order and the response carries the accumulated results.
 | `QUIT` / `EXIT` | Close the connection. |
 | Any SQL | Run it and return the result. |
 
-## Reading responses: do and don't
+## Reading responses: do and do not
 
 Each query produces exactly one line. Read it before you do anything else
 with the connection:
@@ -90,7 +90,7 @@ print(query("SELECT name, score FROM players ORDER BY score DESC LIMIT 5"))
 ```
 
 Do: send one query, read its response line, then reuse the socket or close
-it. Don't: send a query and close the socket without reading. The response
+it. Do not: send a query and close the socket without reading. The response
 arrives on the socket, and closing first loses it. From the server's view
 that looks like a dropped query.
 
@@ -149,7 +149,7 @@ client.on("data", (data) => {
 ## Concurrency
 
 The listener spawns a thread per connection, so a slow client does not block
-others. Queries serialize only on the database itself. Don't open dozens of
+others. Queries serialize only on the database itself. Do not open dozens of
 connections from one tool; one persistent, reused connection is the right
 shape.
 

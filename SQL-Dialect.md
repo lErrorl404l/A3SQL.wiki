@@ -551,7 +551,7 @@ suggest LIMIT/OFFSET:
 [-1, "ERR_INTERNAL", "Result exceeds output buffer (30KB) — use 'cursor create <name> <query>' + 'cursor fetch <name> [limit]' to page large results"]
 ```
 
-A `SELECT *` over thousands of rows will hit this. Don't page with
+A `SELECT *` over thousands of rows will hit this. Do not page with
 LIMIT/OFFSET — use a cursor instead:
 
 ```sqf

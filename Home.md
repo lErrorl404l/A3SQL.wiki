@@ -18,7 +18,7 @@ Every query returns the same envelope: `[code, status, data]`. Code `0` with sta
 - In-memory engine: a few thousand rows is nothing, 10k to 100k rows is comfortable. Keep your tables under 100k rows.
 - No silent truncation: a SELECT that would overflow the 30KB response buffer fails loudly and tells you to page the result with cursors.
 - Safe by default: parameterized queries stop SQL injection, and the TCP listener binds to loopback and requires LOGIN by default (fail-closed).
-- Autosave hooks hold the database mutex only briefly, so mission-end saves don't stall gameplay.
+- Autosave hooks hold the database mutex only briefly, so mission-end saves do not stall gameplay.
 
 ## Wiki Pages
 

@@ -1,6 +1,6 @@
 # Getting Started: Your First A3SQL Mod
 
-This guide builds a small stats mod end to end. It tracks how many times each player has been killed, keeps the scores across missions, and shows a leaderboard. When you're done you'll have a working mod that creates a table, records an event, saves it to disk, and reads it back.
+This guide builds a small stats mod end to end. It tracks how many times each player has been killed, keeps the scores across missions, and shows a leaderboard. When you are done you will have a working mod that creates a table, records an event, saves it to disk, and reads it back.
 
 ## What You Need
 
@@ -81,7 +81,7 @@ private _name = name _killer;
  "a3sql", [_uid, _name]] call a3sql_fnc_execute;
 ```
 
-The `$1` and `$2` placeholders are filled with your values as separate parameters, never by string interpolation. That makes the query injection-safe: a hostile player name can't smuggle SQL into your statement. A3SQL also supports named prepared statements for the same purpose (`prepare <name> <sql>` and `execute_prepared <name> [args...]`).
+The `$1` and `$2` placeholders are filled with your values as separate parameters, never by string interpolation. That makes the query injection-safe: a hostile player name cannot smuggle SQL into your statement. A3SQL also supports named prepared statements for the same purpose (`prepare <name> <sql>` and `execute_prepared <name> [args...]`).
 
 ## Step 5: Persist It
 
@@ -102,7 +102,7 @@ if (isServer) then {
 
 `a3sql_fnc_load` and `a3sql_fnc_save` round-trip the whole database as one binary file. You can also let A3SQL handle this for you: the Auto-Save and Auto-Load [CBA settings](CBA-Settings) do the same thing with a path you configure, no code required.
 
-Data volume: this is an in-memory engine. A few thousand rows is trivial, 10k to 100k rows is comfortable, and you should keep your tables under 100k rows. Mission-end saves hold the database mutex only briefly, so they won't stall gameplay.
+Data volume: this is an in-memory engine. A few thousand rows is trivial, 10k to 100k rows is comfortable, and you should keep your tables under 100k rows. Mission-end saves hold the database mutex only briefly, so they will not stall gameplay.
 
 ## Step 6: Query It Back
 
@@ -118,7 +118,7 @@ Every `a3sql_fnc_*` call returns the same envelope: `[code, status, data]`.
 - `code == 0` with status `"OK"` means success, and `data` holds the payload. For a SELECT, `data` is a header row followed by data rows: `[["name","kills"],["Scarface",42]]`.
 - Any other code is an error. `data` becomes a message you can log or show, for example `[-1,"ERR_TABLE","table 'player_stats' not found"]`.
 
-One gotcha: a SELECT whose result would exceed the 30KB response buffer does not get silently truncated. It returns an error that tells you to page the result with cursors (`cursor create <name> <query>`, then `cursor fetch <name> [limit]`). For mission-scale data you'll rarely hit this; if you do, the [SQL Dialect](SQL-Dialect) page covers it.
+One gotcha: a SELECT whose result would exceed the 30KB response buffer does not get silently truncated. It returns an error that tells you to page the result with cursors (`cursor create <name> <query>`, then `cursor fetch <name> [limit]`). For mission-scale data you will rarely hit this; if you do, the [SQL Dialect](SQL-Dialect) page covers it.
 
 ## The Complete Example
 
@@ -154,7 +154,7 @@ private _leaderboard = ["SELECT name, kills FROM player_stats ORDER BY kills DES
 systemChat str _leaderboard;
 ```
 
-That's the whole mod: create, record, persist, query.
+That is the whole mod: create, record, persist, query.
 
 ## Next Steps
 

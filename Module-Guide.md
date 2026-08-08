@@ -87,7 +87,7 @@ else uses the full `a3sql_database_fnc_*` name:
 | `a3sql_database_fnc_init` | Initialize the extension: print version to RPT, push TCP credentials, start the listener if enabled |
 
 CBA settings are registered automatically at preInit, and the auto-save /
-auto-load hooks are wired up at postInit. Your mod doesn't call those steps
+auto-load hooks are wired up at postInit. Your mod does not call those steps
 itself. See [CBA Settings](CBA-Settings.md).
 
 ### Basic usage
@@ -235,7 +235,7 @@ external tools:
 - `LOGIN` is required before any query, and authentication is fail-closed:
   with no credentials configured, LOGIN can never succeed, and every query is
   rejected with `ERR_AUTH` until a successful LOGIN
-- Credential comparison is constant-time, so timing side channels can't leak
+- Credential comparison is constant-time, so timing side channels cannot leak
   the password
 - Change the bind address to `0.0.0.0` only if you need remote access across a
   network (see the standalone server `--bind 0.0.0.0` option)
@@ -271,7 +271,7 @@ external tools:
 - Use `IF EXISTS` before `DROP TABLE`
 - Clean up old data: `DELETE FROM events_shots WHERE created_at < datetime('now', '-30 days')` — SQLite-style modifiers supported
 - Batch INSERTs when importing large datasets: use multi-VALUES format
-- Responses over 30 KB fail loudly with a cursor hint — page large result sets with `cursor create <name> <query>` + `cursor fetch <name> [limit]` (LIMIT/OFFSET alone can't shrink a single response past the cap)
+- Responses over 30 KB fail loudly with a cursor hint — page large result sets with `cursor create <name> <query>` + `cursor fetch <name> [limit]` (LIMIT/OFFSET alone cannot shrink a single response past the cap)
 - Run analytics/report queries during mission end, not mid-game
 - Use `call a3sql_fnc_selectMap` instead of `call a3sql_fnc_execute` for easier data access
 

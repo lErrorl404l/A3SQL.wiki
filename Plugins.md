@@ -28,7 +28,7 @@ callback is registered (no CBA), SQF-registered functions return an error.
 
 For functions compiled into the extension itself. This path is for maintainers
 shipping their own build of the extension. Stock releases do not include
-third-party Rust plugins. If you're integrating a3sql into your own mod, the
+third-party Rust plugins. If you are integrating a3sql into your own mod, the
 SQF functions (section 1) or C ABI plugins (section 3) cover the same need
 without rebuilding the extension.
 
