@@ -63,11 +63,13 @@ working directory. Config is optional; a missing file is not an error.
 |---|---|
 | `listener_require_auth` | Require `LOGIN` on every connection. Default `true` (fail-closed). Set `false` for anonymous access on a trusted loopback deployment. |
 | `data_dir` | Directory for file commands (`SAVE`, `LOAD`, `export_to_file`). Default `./a3sql_data/`. |
+| `game_version` | Expected Arma 3 version, e.g. `"2.22"`. When set, the engine compares it to the arma3-wiki command data version and logs a warning on mismatch. The SQF command database is sourced from the [arma3-wiki](https://crates.io/crates/arma3-wiki) crate (acemod/arma3-wiki `dist-2` branch, 6-hour cache, fallback to embedded data). Useful when you run the engine against a newer game than the wiki data covers. |
 
 ```toml
 # a3sql.toml
 listener_require_auth = true
 data_dir = "./a3sql_data"
+game_version = "2.22"
 ```
 
 The server and the in-game extension read the same config format.

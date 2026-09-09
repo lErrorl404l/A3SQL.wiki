@@ -36,7 +36,9 @@ hemtt build
 ## Cross-compilation
 
 The extension builds for Linux and Windows, 32-bit and 64-bit each. Pick the
-`--target` triple for the platform you need:
+`--target` triple for the platform you need. The 32-bit targets exist for
+legacy servers only: Arma 3 deprecated 32-bit support in 2.22, so new
+deployments should use the 64-bit binaries:
 
 ```bash
 # Linux x86_64 (native)
